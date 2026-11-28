@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && node scripts/check-vite-config-parity.mjs && node scripts/check-security-headers-parity.mjs && vite build && node scripts/pin-worker-name.mjs",
     "build:dev": "tsc --noEmit && node scripts/check-vite-config-parity.mjs && node scripts/check-security-headers-parity.mjs && vite build --mode development && node scripts/move-dev-output.mjs",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "preview": "vite preview",
     "lint": "eslint src/ scripts/ vite.config.ts vite.config.vercel.ts public/sw.js",
     "format": "prettier --write .",
@@ -90,6 +91,7 @@
     "prettier": "^3.7.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
-    "vite": "^7.3.1"
+    "vite": "^7.3.1",
+    "vitest": "^4.1.12"
   }
 }
