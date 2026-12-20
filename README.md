@@ -122,7 +122,7 @@ flowchart LR
     B -->|"upload"| S
 ```
 
-Rules that came out of the audits:
+Rules that follow from that:
 
 - Upload limits and attachment ownership are enforced **both at the storage layer and when the message is created**, because browser-side checks are bypassable.
 - `user_metadata` is never an authorization signal — any session can edit its own metadata. State such as "password setup pending" lives in a server-side table that only server functions read or write.
@@ -250,12 +250,11 @@ The server-side and browser-side Supabase values must point to the **same projec
 
 1. Create or select a Supabase project.
 2. Apply the SQL in `supabase/migrations/` in order, using your normal Supabase migration workflow.
-3. Review the extra `supabase/vibetalk-*.sql` files before applying them. They include audit/fix scripts and consolidated snapshots — **do not blindly run every SQL file**, as some overlap.
+3. Review the extra `supabase/vibetalk-*.sql` files before applying them. They include fix scripts and consolidated snapshots. **Do not blindly run every SQL file**, as some overlap.
 4. Confirm Row Level Security protects profiles, rooms, memberships, messages, reactions, calls, and other user-scoped data.
 5. Set your Supabase Auth site and redirect URLs for local and production domains.
 6. Add the required server secrets to your host before enabling push or any privileged database access.
 
-[`AGENTS.md`](AGENTS.md) documents additional deployment and Supabase dashboard assumptions — read it before changing security-sensitive configuration.
 
 ### 4. Run locally
 
@@ -298,7 +297,7 @@ Before deploying:
 
 1. Set all environment variables and server-side secrets on the target host.
 2. Make sure Supabase Auth redirect URLs and the browser/server Supabase configuration match the deployment.
-3. Follow the build/deploy sequence in [`AGENTS.md`](AGENTS.md) for your host.
+3. Build fresh for your host (Cloudflare or Vercel) instead of deploying a leftover output directory.
 4. Verify the service worker, auth, realtime messaging, calls, and push notifications after deploying.
 5. Never deploy a development build or a stale output directory.
 
@@ -308,7 +307,7 @@ Before deploying:
 - Service-role credentials and VAPID private keys stay server-side. `VITE_*` variables are visible in the compiled bundle.
 - Optional E2EE applies to **text messages in newly created group rooms where E2EE is enabled**. Attachments and voice notes are **not** covered by that layer, so the app as a whole should not be described as fully end-to-end encrypted.
 - WebRTC call security and text-message E2EE are separate concerns; review the call/signaling threat model before making security claims about calls.
-- Review the SQL migration history and the threat-model notes in `AGENTS.md` before production use.
+- Review the SQL migration history before production use.
 
 This README describes the implementation in the repository. It is not a security audit or a guarantee that any deployment is correctly configured.
 
@@ -332,7 +331,6 @@ This README describes the implementation in the repository. It is not a security
 ├── supabase/
 │   ├── migrations/           # Ordered database migrations
 │   └── vibetalk-*.sql        # Additional SQL scripts and consolidated snapshots
-├── AGENTS.md                 # Architecture, security, and deployment rules
 ├── .env.example              # Environment template (no secret values)
 ├── vite.config.ts            # Cloudflare-targeted Vite config
 └── vite.config.vercel.ts     # Vercel-targeted Vite config

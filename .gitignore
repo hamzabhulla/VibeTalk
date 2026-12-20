@@ -21,17 +21,17 @@ dist-ssr
 .wrangler/
 .dev.vars
 
-# Env — secrets live in dashboards, never in git (M76). .env holds the
+# Env, secrets live in dashboards, never in git. .env holds the
 # local keys today (publishable only); the service-role / VAPID-private
 # keys land in this same file pattern, so ignore all of it except the
 # names-only template.
 .env*
 !.env.example
 
-# Vercel build output (M76)
+# Vercel build output
 .vercel/
 
-# pin-vercel-headers snapshot (Audit-4 L71) — build-generated, not source.
+# pin-vercel-headers snapshot, build-generated, not source.
 .pin-vercel-headers.snapshot.json
 
 # Editor directories and files
