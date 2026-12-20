@@ -955,8 +955,7 @@ export const deleteMessage = createServerFn({ method: "POST" })
     // ops — the same Realtime churn that justified editMessage's
     // cap). 60/10min mirrors editMessage; a human deleting their
     // own messages never approaches it. (This is a DELETE limit,
-    // not a send limit — sends stay unthrottled per the owner's
-    // 2026-10-20 decision.)
+    // not a send limit; sends stay unthrottled.)
     await checkRateLimitKey(`delete-message:${userId}`, 60, 600);
     // Ownership check in the function itself (defense-in-depth — the RLS
     // policy also enforces own + <5 min, but the fn must not rely on RLS
@@ -3149,7 +3148,7 @@ export const postCallMessage = createServerFn({ method: "POST" })
     // queries. A re-post within 5s is rejected here without them.
     // Truly concurrent posts can still both pass this guard; the
     // 23505 call_id unique index below is the real dedupe (pre-SQL
-    // both may insert — the finding's stated residual).
+    // both may insert until that index exists).
     // 5s per-room guard against fake-entry spam (best-effort).
     const fiveSecondsAgo = new Date(Date.now() - 5000).toISOString();
     const { data: recent } = await supabaseAdmin

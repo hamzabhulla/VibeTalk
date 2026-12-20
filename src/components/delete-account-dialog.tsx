@@ -95,8 +95,7 @@ export function DeleteAccountDialog({
   // The 60s cooldown is UX only (stops accidental
   // double-sends). An attacker with a stolen session can call
   // supabase.auth.reauthenticate() directly — the app cannot throttle
-  // that; GoTrue's server-side OTP throttle is the real control (see
-  // AGENTS.md "Threat model").
+  // that; GoTrue's server-side OTP throttle is the real control.
   const sendCode = async () => {
     if (!resendCooldown.tryReserve()) return;
     setBusy(true);

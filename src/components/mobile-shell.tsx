@@ -267,13 +267,13 @@ const MOBILE_CSS = `.vt-mobile *{box-sizing:border-box}
 .dark [role="dialog"]:not(.vt-call-overlay),.dark section[aria-label^="Notifications"]{--background:#eaf0ec;--foreground:#14231c;--card:#ffffff;--card-foreground:#14231c;--popover:#ffffff;--popover-foreground:#14231c;--primary:#176b4a;--primary-foreground:#ffffff;--secondary:#f1f5f2;--secondary-foreground:#14231c;--muted:#eef2ef;--muted-foreground:#66756d;--accent:#d9eee4;--accent-foreground:#0e563a;--destructive:#ca4b55;--destructive-foreground:#ffffff;--border:#dce5df;--input:#dce5df;--ring:#176b4a;filter:invert(1) hue-rotate(180deg)}
 .dark [role="dialog"]:not(.vt-call-overlay) img,.dark [role="dialog"]:not(.vt-call-overlay) video,.dark section[aria-label^="Notifications"] img,.dark section[aria-label^="Notifications"] video{filter:invert(1) hue-rotate(180deg)}
 /* The portaled chat menu (see chat-menu.tsx), same
-   treatment as the M82 dialogs: light vars + invert, so it converts
+   treatment as the dialogs above: light vars + invert, so it converts
    like the app instead of rendering the global .dark palette. The
    vt-chat-menu class is only added by the mobile shell, so desktop's
    native dark palette is untouched. */
 .dark .vt-chat-menu{--background:#eaf0ec;--foreground:#14231c;--card:#ffffff;--card-foreground:#14231c;--popover:#ffffff;--popover-foreground:#14231c;--primary:#176b4a;--primary-foreground:#ffffff;--secondary:#f1f5f2;--secondary-foreground:#14231c;--muted:#eef2ef;--muted-foreground:#66756d;--accent:#d9eee4;--accent-foreground:#0e563a;--destructive:#ca4b55;--destructive-foreground:#ffffff;--border:#dce5df;--input:#dce5df;--ring:#176b4a;filter:invert(1) hue-rotate(180deg)}
 /* The call-sheet dark treatment moved to OVERLAY_CSS
-   in call-overlay.tsx (mounted by CallProvider on every page, M82) —
+   in call-overlay.tsx (mounted by CallProvider on every page);
    do not re-add a copy here; MOBILE_CSS only mounts inside
    <MobileShell>, so a copy here left conversation pages white. */
 /* Profile information editor */

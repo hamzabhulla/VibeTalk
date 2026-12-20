@@ -284,8 +284,8 @@ self.addEventListener("push", (event) => {
       // (see showGroupedNotification) — without it, two concurrent
       // pushes both count 1 and the second replaces the first.
       await showGroupedNotification(tag, async () => {
-        // (closes PARTIAL): the old
-        // count came from getNotifications({tag}) — but a same-tag
+        // The old count came from
+        // getNotifications({tag}), but a same-tag
         // showNotification REPLACES the previous one, so the list
         // holds at most 1 entry per tag and the count could never
         // exceed 2 (3 pushes read ["m", "2 new messages",

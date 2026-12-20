@@ -99,7 +99,7 @@ const OVERLAY_CSS = `
 .vt-call-status{margin-top:6px;font-size:13px;color:#6B7280;font-weight:600;}
 /* Persistent banner while the call runs in the degraded
    (table-missing, unverified) mode. Amber, high-contrast, impossible
-   to miss — a silent fail-open is exactly what C2 forbids. */
+   to miss, so degraded mode is never silent. */
 .vt-call-degraded-banner{margin:10px 16px 0;padding:8px 12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:12px;font-weight:600;line-height:1.4;text-align:center;}
 .vt-call-tools{display:flex;justify-content:center;gap:26px;margin:26px 0 20px;}
 .vt-call-tool{display:flex;flex-direction:column;align-items:center;gap:7px;}

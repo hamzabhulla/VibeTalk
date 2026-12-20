@@ -760,7 +760,7 @@ export class CallEngine {
   // (after one retry) — the provider toasts so the UI never claims
   // video is on when the peer never got it.
   private onVideoToggleFailed: ((direction: "on" | "off") => void) | null = null;
-  // Fired when the TURN config is PARTIAL (some but
+  // Fired when the TURN config is only partly set (some but
   // not all of URLS/USERNAME/CREDENTIAL set) — the provider
   // toasts it. Console-only warning was invisible to the user,
   // who got a silent call failure behind symmetric NAT.
@@ -2101,8 +2101,7 @@ export class CallEngine {
         // `or=(status.eq.ringing,status.eq.accepted)` precondition
         // makes the PATCH a no-op on terminal rows (declined /
         // ended) — the same terminal guard reportCallEvent
-        // enforces server-side. The RLS policy is out of
-        // scope for this finding.
+        // enforces server-side.
         void fetch(`${base}/rest/v1/call_invites?id=eq.${encodeURIComponent(callId)}&or=(status.eq.ringing,status.eq.accepted)`, {
           method: "PATCH",
           headers: {
