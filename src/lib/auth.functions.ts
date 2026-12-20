@@ -9,13 +9,13 @@ import { passwordPolicyError } from "@/lib/password-policy";
 import { isUserOnline } from "@/lib/presence";
 import type { Database } from "@/integrations/supabase/types";
 
-// H37: the profile patch typed as the real profiles Update — passing a
+// The profile patch typed as the real profiles Update, passing a
 // bare Record<string, unknown> to .update() was a type error the build
 // never caught (Vite strips types without checking).
 type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"];
 
 /**
- * H15: find a FRESH unconfirmed account for this email (a possible
+ * Find a FRESH unconfirmed account for this email (a possible
  * orphan from an earlier signup attempt whose pending-row insert
  * failed/crashed). The admin API has no email filter, so this scans
  * listUsers — fine at this app's scale. Only accounts that are
@@ -24,7 +24,7 @@ type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"];
  * someone else's account, not this signup's orphan.
  */
 async function findRecentUnconfirmedUser(email: string) {
-  // Audit-2 L84: paginate (was page 1 only — an orphan past the
+  // Paginate (was page 1 only, an orphan past the
   // first 1000 users was never found). Bounded at 10 pages (10k
   // users) so a pathological user count can't loop forever.
   for (let page = 1; page <= 10; page++) {
@@ -45,10 +45,10 @@ async function findRecentUnconfirmedUser(email: string) {
   return null;
 }
 
-// Audit-4 C1: is this DB error "the password_setup_pending table does
+// Is this DB error "the password_setup_pending table does
 // not exist yet" (SQL not run)? The setup flow tolerates the missing
 // table (legacy metadata-flag fallback) so signup/setup keep working
-// until §C1 SQL runs — but a missing table must never be mistaken for
+// until SQL runs, but a missing table must never be mistaken for
 // "not pending".
 function isPendingTableMissing(error: { code?: string; message?: string } | null | undefined): boolean {
   if (!error) return false;
@@ -59,12 +59,12 @@ function isPendingTableMissing(error: { code?: string; message?: string } | null
 }
 
 /**
- * Audit-4 M2: duplicate-email detection by error CODE, not message
+ * Duplicate-email detection by error CODE, not message
  * substring. Redeem used to match "already registered" in the
  * message — a GoTrue wording change would silently reopen the
  * registered-email oracle (distinct error) and break orphan
  * adoption. GoTrue's duplicate code is "email_exists" (the same
- * code changeEmail already checks, Audit-2 M14). The message check
+ * code changeEmail already checks). The message check
  * survives ONLY as a fallback when no code is present (older GoTrue
  * / proxied errors) — a missing code degrades to the old behavior
  * instead of reopening the oracle. A present-but-different code
@@ -78,11 +78,11 @@ function isDuplicateEmailError(error: { code?: unknown; message?: unknown } | nu
 }
 
 // Create an account from an email + display name (the /join flow).
-// Invite tokens were REMOVED 2026-10-20 (owner order) — signup no
+// Invite tokens were REMOVED 2026-10-20 (), signup no
 // longer needs a code. The protections that made the old token flow
 // safe now carry the weight on their own: the account is created
-// UNCONFIRMED (H12) with a SERVER-GENERATED RANDOM password
-// (audit-2 H1), so a verification link clicked by anyone but the
+// UNCONFIRMED with a SERVER-GENERATED RANDOM password
+// so a verification link clicked by anyone but the
 // email owner yields no login — the owner sets their own password
 // after verifying (password_setup_pending + /set-password). The
 // join page collects no password.
@@ -102,14 +102,14 @@ export const registerWithEmail = createServerFn({ method: "POST" })
     await checkRateLimit("email-signup", 10, 600);
 
     // 1. Create the account UNCONFIRMED with a random password
-    // nobody knows (H1/H12 — see the header comment).
+    // nobody knows (see the header comment).
     const { data: created, error: signErr } = await supabaseAdmin.auth.admin.createUser({
       email: data.email,
       password: randomBase64Url(32),
       email_confirm: false,
       user_metadata: {
         display_name: data.displayName,
-        // Audit-2 H1: the owner must set their password after
+        // The owner must set their password after
         // verifying (forced setup — /auth/callback routes flagged
         // sessions to /set-password, and the _app layout guards
         // flagged sessions).
@@ -117,7 +117,7 @@ export const registerWithEmail = createServerFn({ method: "POST" })
       },
     });
     if (signErr || !created?.user) {
-      // H15: idempotent retry. If the email is already registered,
+      // Idempotent retry. If the email is already registered,
       // the account may be THIS flow's orphan (createUser succeeded
       // in an earlier attempt but the pending-row insert
       // failed/crashed). If the existing account is a fresh
@@ -125,12 +125,12 @@ export const registerWithEmail = createServerFn({ method: "POST" })
       // succeeds instead of dead-ending.
       if (isDuplicateEmailError(signErr)) {
         const orphan = await findRecentUnconfirmedUser(data.email);
-        // Audit-2 H1: only adopt an orphan created by THIS flow
+        // Only adopt an orphan created by THIS flow
         // (password_setup_pending flag). An account without the
         // flag carries a password somebody chose — adopting it
         // would hand them a verified account via a clicked link.
         if (orphan && (orphan.user_metadata as Record<string, unknown> | null)?.password_setup_pending === true) {
-          // Audit-6 A6-LOW-2 ordering, kept: the pending row goes
+          // Ordering, kept: the pending row goes
           // in and a REAL insert failure throws — a confirmed
           // account with NO server-side pending row would silently
           // lose the set-password path. A duplicate (23505) means an
@@ -154,7 +154,7 @@ export const registerWithEmail = createServerFn({ method: "POST" })
           }
           return { ok: true };
         }
-        // Audit-2 H4 (registered-status oracle): the email IS
+        // (registered-status oracle): the email IS
         // registered but it is not this flow's orphan. Return the
         // SAME { ok: true } as a success — the caller sees the
         // identical "Check your inbox" screen. A distinct error
@@ -162,7 +162,7 @@ export const registerWithEmail = createServerFn({ method: "POST" })
         // or not).
         return { ok: true };
       }
-      // Audit-4 M2: never leak the raw admin error to the client —
+      // Never leak the raw admin error to the client,
       // it can carry internals (and a distinct "already registered"
       // text is itself the oracle). Log it server-side, throw
       // generic.
@@ -170,8 +170,8 @@ export const registerWithEmail = createServerFn({ method: "POST" })
       throw new Error("Could not create account — please try again later.");
     }
 
-    // 2. Audit-4 C1: record the setup-pending state SERVER-SIDE
-    // (see vibetalk-audit4-fixes.sql §C1). The user_metadata flag
+    // 2. Record the setup-pending state SERVER-SIDE
+    // The user_metadata flag
     // written at createUser is a UX hint only — any session can
     // overwrite its own metadata, so it must never be the
     // authorization for a password set. A failure here removes the
@@ -193,12 +193,12 @@ export const registerWithEmail = createServerFn({ method: "POST" })
       throw new Error("Account setup could not be completed — please try again.");
     }
     // (Table missing = pre-SQL legacy: the metadata flag carries
-    // setup state until §C1 runs; completePasswordSetup falls back.)
+    // setup state until that SQL runs; completePasswordSetup falls back.)
 
     return { ok: true };
   });
 
-// Audit-4 C1: password setup goes through the SERVER, gated on the
+// Password setup goes through the SERVER, gated on the
 // server-side password_setup_pending row — never on user_metadata,
 // which any session can overwrite via updateUser({ data }) (the old
 // /set-password flow trusted exactly that flag, so a stolen session
@@ -206,7 +206,7 @@ export const registerWithEmail = createServerFn({ method: "POST" })
 // only by the signup server functions and consumed here (one-time) or by
 // clearPasswordSetupPending (password reset). Pre-SQL (table
 // missing) the flow falls back to the admin-read metadata flag —
-// same behaviour as before, no setup regression until §C1 runs.
+// same behaviour as before, no setup regression until that SQL runs.
 export const getPasswordSetupPending = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -305,19 +305,19 @@ export const clearPasswordSetupPending = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// Audit-4 M1: server-side password policy for the remaining setters.
-// completePasswordSetup (C1) already enforces the policy server-side;
+// Server-side password policy for the remaining setters.
+// completePasswordSetup already enforces the policy server-side;
 // register, reset-password, and change-password called GoTrue
 // directly after a client-only check, so a console/curl call bypassed
 // min-8, the blocklist, and the 72-byte cap. Each setter below goes
 // through the server, which enforces passwordPolicyError before any
-// GoTrue call. Honest residual (same as C1): a stolen session can
+// GoTrue call. Honest residual: a stolen session can
 // still call GoTrue's updateUser directly — GoTrue's API is public
 // and no app code can disable that. What these fns close is the
 // APP's own flows: every password the app sets is policy-checked
 // server-side.
 /**
- * Audit-6 A6-INFO-4: the register confirmation resend used to
+ * The register confirmation resend used to
  * pass a fully client-supplied redirectTo into emailRedirectTo —
  * the only bound was GoTrue's dashboard allowlist (a live setting
  * code cannot verify). Defense in depth: only the two production
@@ -337,7 +337,7 @@ function safeEmailRedirectTo(raw: string | undefined): string {
       (u.protocol === "http:" || u.protocol === "https:") &&
       (u.hostname === "localhost" || u.hostname === "127.0.0.1");
     if ((prodOrigin || devOrigin) && u.pathname === "/auth/callback") {
-      // Audit-7 A3: `raw` used to be returned verbatim — a userinfo
+      // `raw` used to be returned verbatim, a userinfo
       // URL (https://user:pass@hc.hcroom.workers.dev/auth/callback)
       // passes this check because URL.origin excludes userinfo, and
       // the embedded credentials then rode into the confirmation
@@ -382,11 +382,11 @@ export const registerWithPassword = createServerFn({ method: "POST" })
       // Duplicate email -> NEUTRAL success (no oracle): the caller
       // shows "Check your inbox" for fresh and existing addresses
       // alike, and no mail is sent for the existing one. Code-first
-      // detection (Audit-4 M2): isDuplicateEmailError.
+      // detection: isDuplicateEmailError.
       if (isDuplicateEmailError(error)) {
         return { ok: true };
       }
-      // Audit-4 M2: never leak the raw admin error to the client.
+      // Never leak the raw admin error to the client.
       console.warn("[register] createUser failed:", error.message ?? error);
       throw new Error("Could not create account — please try again later.");
     }
@@ -459,7 +459,7 @@ export const changePasswordWithPolicy = createServerFn({ method: "POST" })
 // vibetalk-e2ee-visibility.sql runs, the column doesn't exist yet and we
 // fall back to public (true) instead of breaking the page.
 /**
- * Desktop-redesign fix (2026-10-20): since audit-2 §M53 the
+ * Desktop-redesign fix (2026-10-20): since the
  * heartbeat writes ONLY the `presence` table — `profiles.
  * last_seen_at` is frozen forever. getMe returned the raw profiles
  * row, so the signed-in user ALWAYS saw themselves as "Offline" on
@@ -505,7 +505,7 @@ export const getMe = createServerFn({ method: "GET" })
       is_name_public: true,
       is_bio_public: true,
       is_status_public: true,
-      // Audit-2 L70: previews ON by default (pre-SQL / missing column).
+      // Previews ON by default (pre-SQL / missing column).
       show_notification_previews: true,
     };
     const { data, error } = await supabase
@@ -522,7 +522,7 @@ export const getMe = createServerFn({ method: "GET" })
       .eq("id", userId)
       .maybeSingle();
     if (!fallbackError)
-      // M86: defaults FIRST, real data on top — the old order
+      // Defaults FIRST, real data on top, the old order
       // ({...fallback, ...privacyDefaults}) let the all-true defaults
       // overwrite any per-section value the row actually carried.
       // Today the fallback query doesn't select those columns, so
@@ -542,7 +542,7 @@ export const getMe = createServerFn({ method: "GET" })
       .eq("id", userId)
       .maybeSingle();
     if (baseError) {
-      // Audit-4 L10: never throw the raw PostgREST error — it can
+      // Never throw the raw PostgREST error, it can
       // carry table/column names (e.g. "column profiles.X does not
       // exist") to the client. Log server-side, throw generic.
       console.warn("[getMe] profile fetch failed:", baseError.message ?? baseError);
@@ -550,8 +550,8 @@ export const getMe = createServerFn({ method: "GET" })
     }
     return {
       userId,
-      // Audit-7 A4: defaults FIRST, real data on top — this path
-      // still had the pre-M86 order ({...baseOnly, ...privacyDefaults}),
+      // Defaults FIRST, real data on top, this path
+      // still had the older order ({...baseOnly...privacyDefaults}),
       // so the all-true defaults would overwrite a real per-section
       // value if the base select ever grew a privacy column. Today
       // it selects none, so behaviour is identical; the order is
@@ -562,7 +562,7 @@ export const getMe = createServerFn({ method: "GET" })
 
 // Update the signed-in user's public profile (incl. profile visibility:
 // isPublic=false hides the profile from the People list / discovery).
-// Audit-2 M66: server-side avatar validation. The client-side
+// Server-side avatar validation. The client-side
 // checks in uploadAvatar are UX only (bypassable — anyone can PUT bytes
 // directly to storage; the INSERT policy only checks the folder
 // prefix, and the stored content-type is attacker-set). So updateProfile
@@ -641,7 +641,7 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
   .inputValidator((d) =>
     z
       .object({
-        // H41: ALL fields optional — partial semantics. `undefined` =
+        // ALL fields optional, partial semantics. `undefined` =
         // "don't touch this field" (the visibility/privacy toggles send
         // only the one field they change); `null` = clear the field
         // (the profile editors send null for a cleared bio/status).
@@ -658,32 +658,32 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
         isNamePublic: z.boolean().optional(),
         isBioPublic: z.boolean().optional(),
         isStatusPublic: z.boolean().optional(),
-        // Audit-2 L70: lock-screen privacy — hide message previews.
+        // Lock-screen privacy, hide message previews.
         showNotificationPreviews: z.boolean().optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context;
-    // Audit-5 B1-LOW: no limiter here let one account loop this fn —
+    // No limiter here let one account loop this fn,
     // each call can cost a storage info()+download (<= 5 MB) plus an
     // admin updateUserById (egress/cost amplification). Rate limit
-    // FIRST, per user (M1 pattern): 20 saves / 10 min is far above
+    // FIRST, per user: 20 saves / 10 min is far above
     // any human editing session.
     await checkRateLimitKey(`update-profile:${userId}`, 20, 600);
-    // Audit-4 L45: validate whenever a non-null path is provided —
+    // Validate whenever a non-null path is provided,
     // the old `if (data.avatarPath)` was falsy for `""`, so an
     // empty string SKIPPED the prefix/`..`/filename checks and
     // assertValidAvatarFile, yet the patch builder below (which
     // keys on `!== undefined`) still wrote `avatar_url: ""`.
-    // `null` is the clear signal (H41) and skips validation;
+    // `null` is the clear signal and skips validation;
     // `""` now flows into the checks and is rejected as invalid
     // (it doesn't start with the expected prefix). No client
     // sends `""` — both editors only include avatarPath for a
     // real upload — so this rejects only direct-call input.
     if (data.avatarPath !== undefined && data.avatarPath !== null) {
       const expectedPrefix = `${userId}/profile/`;
-      // Audit-2 L88: the old check let `<userId>/profile/` (empty
+      // The old check let `<userId>/profile/` (empty
       // filename) pass — the trailing "" contains no "/".
       const filename = data.avatarPath.slice(expectedPrefix.length);
       if (
@@ -694,10 +694,10 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
       ) {
         throw new Error("Invalid avatar path.");
       }
-      // Audit-2 M66: verify the stored bytes (see assertValidAvatarFile).
+      // Verify the stored bytes (see assertValidAvatarFile).
       await assertValidAvatarFile(data.avatarPath);
     }
-    // H41: partial patch — only provided fields are written. A field
+    // Partial patch, only provided fields are written. A field
     // the caller didn't send (undefined) is left alone, never wiped.
     const patch: ProfileUpdate = {
       ...(data.displayName !== undefined ? { display_name: data.displayName } : {}),
@@ -717,7 +717,7 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
     // pointless empty UPDATE.
     if (Object.keys(patch).length === 0) return { ok: true, warning: null };
     const PRIVACY_KEYS = ["is_public", "is_avatar_public", "is_name_public", "is_bio_public", "is_status_public", "show_notification_previews"];
-    // M88: .select("id") so we know whether any row was actually
+    // .select("id") so we know whether any row was actually
     // updated — a plain UPDATE matching 0 rows is NOT an error in
     // Supabase, so a missing profile used to report { ok: true }.
     let { data: updated, error } = await supabaseAdmin
@@ -728,7 +728,7 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
     let warning: string | null = null;
     // Until the visibility/privacy SQL runs, the privacy columns don't exist:
     // save everything else and report the privacy gap as a WARNING, not a
-    // failure (H16). Throwing here made the user see an error even though
+    // failure. Throwing here made the user see an error even though
     // the profile saved — and skipped the auth-metadata sync below, so
     // user_metadata.display_name drifted from profiles.display_name
     // (AppShell / mobile-shell read the name from user_metadata).
@@ -742,7 +742,7 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
       const rest = Object.fromEntries(
         Object.entries(patch).filter(([k]) => !PRIVACY_KEYS.includes(k)),
       ) as ProfileUpdate;
-      // H41: if the caller sent ONLY privacy fields, the retry has
+      // If the caller sent ONLY privacy fields, the retry has
       // nothing to save — skip the empty UPDATE, report the warning.
       if (Object.keys(rest).length === 0) {
         error = null;
@@ -763,7 +763,7 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
       }
     }
     if (error) {
-      // Audit-4 L10: never throw the raw PostgREST error — it can
+      // Never throw the raw PostgREST error, it can
       // carry table/column names to the client. Log server-side,
       // throw generic (callers toast err.message — see
       // profile-dialog / _app/profile — and branch on nothing
@@ -771,7 +771,7 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
       console.warn("[updateProfile] profile update failed:", error.message ?? error);
       throw new Error("Could not save your profile — please try again.");
     }
-    // M88: 0 updated rows = the profile row doesn't exist — don't
+    // 0 updated rows = the profile row doesn't exist, don't
     // report success (and don't run the metadata sync as if the
     // save happened). When the privacy-only branch ran, no UPDATE
     // executed at all (updated is null), so probe existence directly.
@@ -789,7 +789,7 @@ export const updateProfile = createServerFn({ method: "POST" })  .middleware([re
     // metadata-sync failure must not turn a saved profile into a
     // reported failure — it becomes a warning instead.
     if (data.displayName !== undefined) {
-      // M87: updateUserById does NOT throw on failure — it resolves
+      // UpdateUserById does NOT throw on failure, it resolves
       // with { error }. The old code awaited without capturing the
       // result, so a resolved error was silently discarded and the
       // caller got { ok: true, warning: null } while user_metadata

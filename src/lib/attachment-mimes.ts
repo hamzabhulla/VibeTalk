@@ -3,7 +3,7 @@
  * the client upload gate (uploadAttachment in upload.ts) and the
  * server enforcement (sendMessage in chat.functions.ts).
  *
- * H11: server-side attachment MIME allowlist. The client controls
+ * Server-side attachment MIME allowlist. The client controls
  * attachmentMeta.mime / type AND the object's stored content-type at
  * upload, so neither is trusted — the server decides what may be
  * attached. Dangerous types (HTML, SVG-with-script, executables,
@@ -16,12 +16,12 @@
  * handling is the enforcement point) and would require downloading
  * up to 1 GB inside a server fn.
  *
- * Audit-4 L12: the client gate MUST mirror this list exactly (same
+ * The client gate MUST mirror this list exactly (same
  * Set + the octet-stream rule in isAllowedAttachmentMime). If the
  * two ever drift, the server remains the authority: a client-side
  * false rejection is a UX bug, a client-side false acceptance is
  * caught by the server — but the upload already happened, leaving
- * an orphaned object (the original L12 bug). Keep them in sync by
+ * an orphaned object (the original bug). Keep them in sync by
  * editing ONLY this file.
  */
 export const ALLOWED_ATTACHMENT_MIMES = new Set([

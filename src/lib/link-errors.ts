@@ -1,5 +1,5 @@
 /**
- * M51: PKCE verifier lives in the originating browser. If a
+ * PKCE verifier lives in the originating browser. If a
  * verification / reset link is opened on a different device or
  * browser than the one the request came from, the code exchange
  * fails with a cryptic verifier error. Detect that case and return
@@ -15,7 +15,7 @@ export function pkceDeviceMismatchMessage(raw: string, action: "verify" | "reset
 }
 
 /**
- * Audit-2 L22: `error_description` is attacker-controlled (anyone can
+ * `error_description` is attacker-controlled (anyone can
  * craft `?error=…&error_description=<…>`). Rendering it verbatim is
  * XSS-safe today (React text child, never dangerouslySetInnerHTML)
  * but still reflects arbitrary attacker text onto the page — a

@@ -1,4 +1,4 @@
-// Audit-2 H37: pin the generated Cloudflare worker name to "hc".
+// Pin the generated Cloudflare worker name to "hc".
 //
 // The Nitro/Cloudflare preset generates .output/server/wrangler.json with
 // "name": "tanstack-start-ts" (derived from package.json's name), but the
@@ -17,9 +17,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WORKER_NAME = "vibetalk";
-// Audit-6 F-LOW-1: the default target resolves against the PROJECT
+// The default target resolves against the PROJECT
 // ROOT (this script's parent dir), not the caller's cwd — the
-// LOW-11 flaw class. Run from a foreign directory, the old default
+// Flaw class. Run from a foreign directory, the old default
 // read/wrote a foreign .output tree (or failed confusingly); a
 // lookalike foreign tree could even take a silent wrong-tree pin.
 // An explicit argv path is honored verbatim (callers/tests).
@@ -52,13 +52,13 @@ try {
   process.exit(1);
 }
 
-// Verify-then-write (Audit-4 L72): ALL assertions run BEFORE the
+// Verify-then-write: ALL assertions run BEFORE the
 // name pin is written, so a failing check leaves the file
 // untouched. A failed build never deploys, so the ordering only
 // matters for the artifact on disk — but a half-pinned artifact
 // after a failed build is a trap (it looks deployable).
 
-// Audit-3 A3-N13: the pin used to assert only `name`. If the preset ever
+// The pin used to assert only `name`. If the preset ever
 // changes the entry point or the static-assets binding, a plain deploy
 // would ship a broken Worker (no entry / no static assets) while the pin
 // still passed — fail closed on both, like the missing-file case above.
@@ -76,7 +76,7 @@ if (cfg.assets?.binding !== "ASSETS") {
 }
 console.log(`[pin-worker-name] entry main="index.mjs", assets.binding="ASSETS" OK`);
 
-// Audit-4 L72: the pin used to assert only name/main/binding. If
+// The pin used to assert only name/main/binding. If
 // the preset changes the asset directory, compat flags, bundling,
 // or module rules, a plain deploy would serve the wrong assets /
 // changed compat semantics while the pin still passed — assert
@@ -205,12 +205,12 @@ if (dirty) {
   writeFileSync(target, `${JSON.stringify(cfg, null, 2)}\n`);
 }
 
-// Audit-7 F2: the pipeline APPENDS its own generated /assets/*
+// The pipeline APPENDS its own generated /assets/*
 // block to the copied public/_headers, so the shipped file carried
 // the immutable-cache rule two (in some flavors three) times and
 // Cloudflare served a duplicated Cache-Control value — harmless,
 // but the artifact should be clean. The source guard
-// (check-security-headers-parity, Audit-4 L77) rightly treats a
+// (check-security-headers-parity) rightly treats a
 // duplicate in the SOURCE as an error; the duplication is the
 // pipeline's doing, so it is removed here, in the built artifact.
 // A repeated block whose headers DIFFER from the first is a real

@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 /**
- * M94: in-app credential rotation (desktop). Two modes in one dialog:
+ * In-app credential rotation (desktop). Two modes in one dialog:
  * change password (current password + new + confirm) and change email
  * (current password + new address). Both re-authenticate with the
  * current password first (see account-security.ts). Email change
@@ -41,8 +41,8 @@ export function ChangeCredentialsDialog({
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
-  // Audit-4 L41: ref guard mirroring MobileChangePassword /
-  // MobileChangeEmail (A6-N4/A6-N5) — `busy` state updates are
+  // Ref guard mirroring MobileChangePassword /
+  // MobileChangeEmail, `busy` state updates are
   // async, so a same-tick double-submit runs onSubmit twice
   // before the re-render disables the button (the second
   // changePassword re-auth lands after the first call's global
@@ -64,18 +64,18 @@ export function ChangeCredentialsDialog({
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    // Audit-4 L41: same-tick double-submit guard (see busyRef).
+    // Same-tick double-submit guard (see busyRef).
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
       if (mode === "password") {
-        // Audit-4 M1: the set goes through the server fn (policy
+        // The set goes through the server fn (policy
         // enforced server-side) — see account-security.ts.
         const { signedOutEverywhere } = await changePassword(user, current, next, confirm, (pw) =>
           setPassword({ data: { newPassword: pw } }),
         );
-        // M7: the change revoked every session (global sign-out) — the
+        // The change revoked every session (global sign-out), the
         // user re-logs in with the new password. If the revoke failed,
         // say so: other devices may still be signed in.
         toast.success(

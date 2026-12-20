@@ -4,14 +4,14 @@
  * instead of trusting the raw column. Heartbeat runs every 25s while the app
  * is visible; 120s of silence means offline.
  *
- * Audit-2 L69: `last_seen_at` is written by the SERVER clock, but the
+ * `last_seen_at` is written by the SERVER clock, but the
  * old check compared it against the CLIENT clock — a device clock
  * ±3 min off lied about online/offline. The app records the
  * server-client skew once per load (from getServerSupabaseConfig's
  * serverNowMs, see _app.tsx) and this check uses the corrected now.
  * Default skew 0 (no correction) until the first measurement lands.
  *
- * Audit-4 L47: the window is 120s (was 70s). Hidden-tab timers
+ * The window is 120s (was 70s). Hidden-tab timers
  * throttle to ~1/min, so background-tab heartbeats arrive ~60s
  * apart — against a 70s window that left only a 10s margin, and
  * a slow heartbeat RPC or scheduling jitter pushed the gap past
@@ -25,22 +25,22 @@ import { formatDistance } from "date-fns";
 
 let clockSkewMs = 0;
 
-/** Audit-4 L47: heartbeat staleness window (see the header comment). */
+/** Heartbeat staleness window (see the header comment). */
 export const PRESENCE_STALENESS_MS = 120_000;
 
-/** Audit-6 C-N3: largest believable clock skew — one hour. */
+/** Largest believable clock skew, one hour. */
 const MAX_CLOCK_SKEW_MS = 3_600_000;
 
 export function setClockSkew(serverNowMs: number): void {
   if (!Number.isFinite(serverNowMs)) return;
   const skew = serverNowMs - Date.now();
-  // Audit-6 C-N3: the old guard accepted ANY finite value — one
+  // The old guard accepted ANY finite value, one
   // poisoned measurement (a bogus serverNowMs) pinned the session
   // with a huge skew: a year-old last_seen_at read "online"
   // (skew = -now) and a just-seen user read "offline" (skew =
   // +now), and the 5-min modify window inverted with it (both
   // read serverAlignedNowMs / isUserOnline). Real device skew is
-  // minutes (L69 saw ±3 min); anything past ±1h is a broken clock
+  // minutes (saw ±3 min); anything past ±1h is a broken clock
   // or a bad source — ignore the measurement and keep the last
   // good skew (the app re-measures every load).
   if (Math.abs(skew) > MAX_CLOCK_SKEW_MS) return;
@@ -53,7 +53,7 @@ export function isUserOnline(lastSeenAt: string | null | undefined): boolean {
 }
 
 /**
- * Audit-5 B2-LOW: the clock-skew-corrected now (same correction
+ * The clock-skew-corrected now (same correction
  * isUserOnline uses). Compare server-issued timestamps (message
  * created_at) against this, not Date.now() — a skewed client clock
  * otherwise shows/hides time-gated UI wrongly (the 5-min
@@ -64,7 +64,7 @@ export function serverAlignedNowMs(): number {
 }
 
 /**
- * Audit-4 L43: format a SERVER-stamped timestamp (`last_seen_at`)
+ * Format a SERVER-stamped timestamp (`last_seen_at`)
  * as relative time against the SKEW-CORRECTED now. The call sites
  * used to pass the raw stamp to formatDistanceToNow, which compares
  * against the uncorrected client clock — a device clock ±3 min off

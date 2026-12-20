@@ -6,7 +6,7 @@
 
 export type CallMessageInfo = {
   type: "voice" | "video";
-  // Audit-2 M40: "cancelled" — the caller aborted while ringing.
+  // "cancelled", the caller aborted while ringing.
   status: "completed" | "missed" | "declined" | "failed" | "cancelled";
   duration: number; // seconds; 0 for missed/declined/failed/cancelled
 };
@@ -48,7 +48,7 @@ export function callMessageIcon(type: "voice" | "video"): string {
 /** One-line preview for chat lists / notifications, e.g. "📞 Missed voice call". */
 export function callPreviewText(body: string | null | undefined): string {
   const info = parseCallMessage(body);
-  // Audit-3 A4-N33: an unparseable call payload renders a fixed label,
+  // An unparseable call payload renders a fixed label,
   // never the raw body (which could be attacker-controlled text).
   if (!info) return "Call";
   return `${callMessageIcon(info.type)} ${callMessageSummary(info)}`;

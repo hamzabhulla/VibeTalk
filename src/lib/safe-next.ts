@@ -1,5 +1,5 @@
 /**
- * Audit-2 L26: ONE validator for the `?next=` return-to param, shared
+ * ONE validator for the `?next=` return-to param, shared
  * by /login and /register (they used to each inline the same
  * string-prefix check, which missed backslash / encoded-slash edges
  * and mangled query+fragment on re-assembly).
@@ -22,7 +22,7 @@
  * - The whole `?search#hash` is returned intact (callers pass it
  *   straight to `window.location.replace(safeNext)` — no manual
  *   param re-assembly, so fragments survive and `+` round-trips).
- *   Audit-3 L26-wiring: do NOT pass it to `navigate({ to })` — the
+ * Do NOT pass it to `navigate({ to })`, the
  *   router treats `to` as a pure pathname, so the built location
  *   carries the query/hash inside the pathname with empty search
  *   (a full-cycle test showed it landing only via the pushState +
@@ -52,13 +52,13 @@ function isAllowedAppPath(pathname: string): boolean {
 export function safeNextPath(next: string | null | undefined): string {
   const FALLBACK = "/rooms";
   if (!next) return FALLBACK;
-  // Raw control chars (C0 + DEL + C1) / backslash.
+  // Raw control chars (+ DEL +) / backslash.
   // eslint-disable-next-line no-control-regex -- matching control chars IS the check: reject redirect targets carrying them.
   if (/[\u0000-\u001f\u007f-\u009f\\]/.test(next)) return FALLBACK;
-  // Encoded backslash (%5c) / encoded C0 controls + DEL (%00-%1f, %7f)
+  // Encoded backslash (%5c) / encoded controls + DEL (%00-%1f, %7f)
   // ANYWHERE in the string — including query values. No legitimate
   // return-to URL ever carries an encoded control character, and the
-  // audit requires them rejected outright.
+  // requires them rejected outright.
   if (/%5c/i.test(next)) return FALLBACK;
   if (/%(?:0[0-9a-f]|1[0-9a-f]|7f)/i.test(next)) return FALLBACK;
   let url: URL;

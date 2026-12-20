@@ -12,7 +12,7 @@ import { setClockSkew } from "@/lib/presence";
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
-  // Audit-4 L80: validate the call-action search contract
+  // Validate the call-action search contract
   // (?call=accept|decline&callId=…&from=…&callType=…) consumed by
   // CallProvider/call-overlay under this layout. The router MERGES
   // each route's validated keys into the match search, so these
@@ -34,7 +34,7 @@ function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const checkHealth = useServerFn(getSetupHealth);
-  // Audit-2 M19: the signature of the last toasted missing-set. The
+  // The signature of the last toasted missing-set. The
   // effect re-runs on every session-object change (token refresh,
   // USER_UPDATED) — without this, each re-run stacked another
   // 15-second toast. A plain once-per-mount ref was NOT used: a
@@ -42,16 +42,16 @@ function AppLayout() {
   // for the whole session, and a mid-session SQL fix / new gap
   // would never re-surface. Signature dedupe: same gap → no
   // re-toast; changed gap → toast again; gap closed → reset.
-  // Audit-2 L91: the signature is the missing COUNT, not the table
+  // The signature is the missing COUNT, not the table
   // names — the server no longer discloses them (the toast used to
   // print them to every authenticated user).
   const lastHealthToastRef = useRef<string | null>(null);
 
-  // M29: one-time setup-health check — surface a warning instead of
+  // One-time setup-health check, surface a warning instead of
   // silently degrading (call history / closed-app pickup / typing /
   // call entries) when the pending SQL hasn't run. Once per app load
   // (the layout stays mounted across route changes); the toast is
-  // dismissible and disappears once the SQL runs. Audit-2 M19: the
+  // dismissible and disappears once the SQL runs. The
   // toast fires once per missing-signature (see lastHealthToastRef),
   // not once per session-object change.
   useEffect(() => {
@@ -84,11 +84,11 @@ function AppLayout() {
     };
   }, [loading, session, checkHealth]);
 
-  // Audit-2 M74: Supabase config-drift check — runs once per app
+  // Supabase config-drift check, runs once per app
   // load, independent of the session (drift breaks login itself, so
   // gating on session would hide it from the victim). The fn is
   // unauthenticated by design (it returns only public values — see
-  // getServerSupabaseConfig). Signature dedupe mirrors M19: same
+  // getServerSupabaseConfig). Signature dedupe mirrors: same
   // drift -> no re-toast; drift resolved -> reset so a later
   // regression toasts again.
   const checkDrift = useServerFn(getServerSupabaseConfig);
@@ -100,7 +100,7 @@ function AppLayout() {
       try {
         const server = await checkDrift();
         if (cancelled) return;
-        // Audit-2 L69: record the server-client clock skew so
+        // Record the server-client clock skew so
         // isUserOnline compares server-written last_seen_at against
         // a corrected now (a device clock ±3 min off used to lie).
         setClockSkew(server.serverNowMs);
@@ -112,7 +112,7 @@ function AppLayout() {
           server,
         );
         if (drift) {
-          // The audit's "log both at boot" minimum, as a side effect.
+          // The earlier "log both at boot" minimum, as a side effect.
           console.error("[config-drift]", drift, {
             clientUrl: import.meta.env.VITE_SUPABASE_URL,
             clientProjectId: import.meta.env.VITE_SUPABASE_PROJECT_ID,
@@ -127,7 +127,7 @@ function AppLayout() {
         }
       } catch {
         // Best-effort; a failed check must never block the app.
-        // Audit-4 L44: if this ONE call fails, the skew stayed 0
+        // If this ONE call fails, the skew stayed 0
         // for the whole session. Retry ONCE after 10s (a transient
         // failure) — the drift check is idempotent (same drift ->
         // no re-toast), so re-running it is safe.
@@ -143,7 +143,7 @@ function AppLayout() {
     };
   }, [checkDrift]);
 
-  // Audit-4 L67 — DOCUMENTED BY DESIGN: this guard is
+  // DOCUMENTED BY DESIGN: this guard is
   // client-side UI routing ONLY, not an authorization boundary.
   // There is no loader/beforeLoad enforcement on any _app route,
   // and SSR renders only this shell + the Loading… gate below —
@@ -157,31 +157,31 @@ function AppLayout() {
   // hitting a server fn directly gets an Unauthorized error, not
   // data — never rely on this redirect for protection.
   useEffect(() => {
-    // Audit-2 M15: a failed session CHECK is not "logged out" — the
+    // A failed session CHECK is not "logged out", the
     // user may have a valid session (transient network failure). Do
     // not redirect to /login while authError is set; the error UI
     // below offers Retry.
     if (!loading && !session && !authError) {
       // Preserve the destination (path + query) so login can send the
       // user back to it — e.g. /rooms?call=accept&callId=... from a
-      // closed-app Pick/Reject tap (audit C3). Without this the
+      // closed-app Pick/Reject tap. Without this the
       // ?call= params were dropped by the bare /login redirect.
-      // Audit-3 A3-05: preserve the fragment too (message anchors
+      // Preserve the fragment too (message anchors
       // survive the login round-trip); safeNextPath already keeps it.
       const dest = location.pathname + location.search + location.hash;
-      // M39: replace — without it, Back from /login returns to the
+      // Replace, without it, Back from /login returns to the
       // protected URL, which re-redirects to /login (back trap).
       navigate({ to: "/login", search: { next: dest }, replace: true });
     }
   }, [loading, session, navigate, location.pathname, location.search, location.hash]);
 
-  // Audit-2 H1: a flagged session (invite-redeem account that verified
+  // A flagged session (invite-redeem account that verified
   // but hasn't set a password yet) must finish setup before using the
   // app. /set-password is a top-level route (not under _app), so this
   // cannot loop. Skipping setup is not a security hole (the account's
   // password is server-random), but the app must not pretend setup is
   // complete — the user would be locked out on next login.
-  // Audit-4 C1: the metadata flag read here is a UX HINT only (any
+  // The metadata flag read here is a UX HINT only (any
   // session can overwrite its own metadata) — the real gate is the
   // server-side password_setup_pending row enforced by
   // completePasswordSetup; /set-password verifies it before showing
@@ -197,7 +197,7 @@ function AppLayout() {
     }
   }, [loading, session, navigate]);
 
-  // Audit-2 M15: a failed session check shows an actionable error
+  // A failed session check shows an actionable error
   // (Retry) instead of an infinite spinner or a forced re-login.
   if (authError) {
     return (
@@ -215,7 +215,7 @@ function AppLayout() {
           <button
             type="button"
             className="mt-2 w-full rounded-xl px-4 py-2.5 text-sm font-semibold text-muted-foreground"
-            // Audit-3 A3-04: preserve the return-to destination (same
+            // Preserve the return-to destination (same
             // dest the guard uses) instead of dropping it.
             onClick={() =>
               navigate({

@@ -317,7 +317,7 @@
   .vt-switch > span {
     height: 24px;
     width: 24px;
-    /* Audit-7 D1: the Radix thumb also carries Tailwind's
+    /* The Radix thumb also carries Tailwind's
        translate-x-4, which sets the standalone CSS `translate`
        property (16px) — a DIFFERENT property from `transform`, so
        the two composed: 16 + 25 = 41px of travel in a 52px track
@@ -341,12 +341,12 @@
   }
 }
 
-/* Audit-7 D4: the Edit Profile dialog's radius collapsed 16px ->
+/* The Edit Profile dialog's radius collapsed 16px ->
    8px at >=640px — the base DialogContent's `sm:rounded-lg` sits
    later than `rounded-[16px]` in @layer utilities and media queries
    add no specificity — and its surface painted --background (the
    page colour) instead of the panel colour, because the override
-   carried no bg. This unlayered rule (same remedy as D1) pins both
+   carried no bg. This unlayered rule (same remedy as) pins both
    for the one dialog that opts in via .vt-edit-dialog, across the
    exact range where the sm: variant activates. --card is the
    mockup panel: #ffffff light / #17191d dark at desktop tokens. */

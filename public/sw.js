@@ -10,7 +10,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-// M37: the browser rotates push subscriptions (expiry / key rotation).
+// The browser rotates push subscriptions (expiry / key rotation).
 // Without this handler the server keeps the old endpoint and pushes
 // fail until the user reopens the app (the __root self-heal only runs
 // on mount). Re-subscribe here, hand the new keys to an open tab so it
@@ -54,7 +54,7 @@ function swIdbGet(key) {
   });
 }
 
-// Audit-5 LOW-7: write/delete companion to swIdbGet (same DB +
+// Write/delete companion to swIdbGet (same DB +
 // "config" store). Passing undefined deletes the key. Never
 // rejects — callers treat storage as best-effort, like swIdbGet.
 function swIdbWrite(key, value) {
@@ -85,7 +85,7 @@ function swIdbWrite(key, value) {
   });
 }
 
-// Audit-4 L27: per-tag serialization for grouped notifications.
+// Per-tag serialization for grouped notifications.
 // Two concurrent pushes used to both getNotifications({tag})
 // before either showNotification ran — both computed count = 1
 // and the second replaced the first, losing the "2 new messages"
@@ -123,9 +123,9 @@ self.addEventListener("pushsubscriptionchange", (event) => {
       } catch {
         // fall through — notify open clients to re-subscribe
       }
-      // Audit-2 H24: post ONLY a "changed" signal — never the new
+      // Post ONLY a "changed" signal, never the new
       // keys. The SW cannot verify the IDB VAPID key is still current
-      // (Audit-2 M72: it is the SERVER key, stashed by PushEffects at
+      // (it is the SERVER key, stashed by PushEffects at
       // login; after a rotation with no login since, the IDB key is
       // STALE), so a re-subscribe under it produces a stale-key
       // subscription the tab must NOT save blindly. The tab
@@ -159,10 +159,10 @@ self.addEventListener("push", (event) => {
   } catch {
     data = {};
   }
-  // Audit-3 A7-L21: an empty / malformed / non-object payload used to
+  // An empty / malformed / non-object payload used to
   // fall through to a phantom "New message" notification
   // (a push with no payload is not a message — drop it silently).
-  // Audit-4 L36: the old drop condition (no keys at all) still
+  // The old drop condition (no keys at all) still
   // let a 1-key payload like {tag:"x"} fall through to a phantom
   // "VibeTalk / New message" notification — a payload with
   // nothing to say. Now a payload must carry a title or a body
@@ -185,7 +185,7 @@ self.addEventListener("push", (event) => {
       // exempt: they exist to prove delivery while the user is watching.
       // Calls follow the same rule: a visible tab already shows the ringing
       // overlay + plays the ringtone, so no duplicate system notification.
-      // H40: suppress ONLY when a visible client is inside the authed app
+      // Suppress ONLY when a visible client is inside the authed app
       // (/rooms, /people, /calls, /profile — the _app layout where
       // MessageNotifier/CallProvider mount). A visible /, /login, /join,
       // or any other non-app page has no in-app notifier, so a push
@@ -215,7 +215,7 @@ self.addEventListener("push", (event) => {
 
       // Incoming call: Pick / Reject actions, vibration, NOT silent, and
       // requireInteraction so it stays up while the phone rings.
-      // Audit-2 L67: showNotification can throw (invalid actions /
+      // ShowNotification can throw (invalid actions /
       // payload) — a thrown call notification means NO ring at all.
       // Retry without actions so the call still rings.
       if (data.kind === "incoming-call") {
@@ -242,7 +242,7 @@ self.addEventListener("push", (event) => {
         } catch (err) {
           console.warn("[sw] showNotification with actions failed, retrying without actions:", err);
           const { actions, ...noActions } = callOptions;
-          // Audit-4 L37: the retry itself was UNGUARDED — if it
+          // The retry itself was UNGUARDED, if it
           // also threw, waitUntil rejected and there was no ring
           // at all. Guard it, and degrade once more to a minimal
           // notification (no vibrate/icon/badge — a bad vibrate
@@ -265,7 +265,7 @@ self.addEventListener("push", (event) => {
                 data: callOptions.data,
               });
             } catch (err3) {
-              // Audit-2 L67: a thrown call notification means NO
+              // A thrown call notification means NO
               // ring — log it (the Realtime invite is the
               // remaining path; the in-app overlay rings when a
               // tab is open). waitUntil must NOT reject.
@@ -277,14 +277,14 @@ self.addEventListener("push", (event) => {
       }
       // Group by chat: count how many undismissed notifications this chat
       // already has, so the user sees "3 new messages" instead of one ping
-      // replacing another silently. Audit-3 A7-L20: test pushes are
+      // replacing another silently. Test pushes are
       // exempt — a second undismissed test push must show its own test
       // body, not a rewritten "2 new messages".
-      // Audit-4 L27: run the count+show through the per-tag queue
+      // Run the count+show through the per-tag queue
       // (see showGroupedNotification) — without it, two concurrent
       // pushes both count 1 and the second replaces the first.
       await showGroupedNotification(tag, async () => {
-        // Audit-5 LOW-7 (closes audit-4 L27's PARTIAL): the old
+        // (closes PARTIAL): the old
         // count came from getNotifications({tag}) — but a same-tag
         // showNotification REPLACES the previous one, so the list
         // holds at most 1 entry per tag and the count could never
@@ -304,7 +304,7 @@ self.addEventListener("push", (event) => {
           }
         }
         const displayBody = count > 1 ? `${count} new messages` : body;
-        // Audit-2 L67: a thrown showNotification drops the message
+        // A thrown showNotification drops the message
         // silently — log it (the push still counted as delivered).
         try {
           await self.registration.showNotification(title, {
@@ -329,7 +329,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  // Audit-5 LOW-7: the tap opens the chat — clear this tag's
+  // The tap opens the chat, clear this tag's
   // message counter so the next push counts from 1 again.
   event.waitUntil(swIdbWrite("ncount:" + (event.notification.tag || ""), undefined));
   const data = event.notification.data || {};
@@ -340,14 +340,14 @@ self.addEventListener("notificationclick", (event) => {
     const callId = data.callId || "";
     event.waitUntil(
       (async () => {
-        // M22: only hand the tap to a client INSIDE the app (where
+        // Only hand the tap to a client INSIDE the app (where
         // CallProvider + the SW message listener mount). The old code
         // posted to clients[0], which could be the landing page or
         // /login — no listener there, so the tap was consumed and lost,
         // and the SW never tried the next client. Prefer the focused
         // app tab (the one the user is looking at); otherwise the
         // first app tab. If no app tab exists, fall through to
-        // openWindow with ?call=... (C3).
+        // openWindow with ?call=....
         const isAppClient = (c) => {
           try {
             const p = new URL(c.url).pathname;
@@ -367,7 +367,7 @@ self.addEventListener("notificationclick", (event) => {
             try {
               // A live tab already has (or can fetch) the ringing state —
               // hand the tap to it instead of reloading.
-              // M21: a PLAIN tap (body, no action) must also post a
+              // A PLAIN tap (body, no action) must also post a
               // message — the old code only focused, so a tab that
               // missed the Realtime invite never recovered (the
               // pending-invite effect runs only on mount). The recover
@@ -387,7 +387,7 @@ self.addEventListener("notificationclick", (event) => {
                       from: data.from || null,
                       callType: data.callType || "voice",
                     };
-              // Audit-2 M57: postMessage is fire-and-forget — a tab
+              // PostMessage is fire-and-forget, a tab
               // that is still loading (CallProvider not mounted yet)
               // loses the message with NO error, and the SW never
               // fell back. Ask for an ack over a MessageChannel port;
@@ -454,7 +454,7 @@ self.addEventListener("notificationclick", (event) => {
         // mounts) with the action in the URL so it can reconstruct ringing
         // from the persisted invite and act on it. MUST NOT open "/":
         // the landing page has no CallProvider and no ?call= handling,
-        // so the action would silently be lost (audit C3). If the user
+        // so the action would silently be lost. If the user
         // is logged out, the _app guard redirects to /login?next=... and
         // login sends them back to this URL with params intact.
         const url =
@@ -481,7 +481,7 @@ self.addEventListener("notificationclick", (event) => {
           type: "window",
           includeUncontrolled: true,
         });
-        // M34: don't hijack the first tab. A message click used to
+        // Don't hijack the first tab. A message click used to
         // focus + navigate clients[0] no matter what it was doing
         // (mid-compose, wrong view) — and re-navigating a tab that
         // was ALREADY on the room lost its scroll/composer state.
@@ -497,15 +497,15 @@ self.addEventListener("notificationclick", (event) => {
         if (onRoom) {
           try {
             await onRoom.focus();
-            // Audit-2 L74: focus alone left the room showing the
+            // Focus alone left the room showing the
             // pre-notification state (the message that triggered the
             // notification wasn't in the list yet). Ask the tab to
             // refresh this room's queries — the app handles it
             // (see __root.tsx SW-message effect).
-            // Audit-4 L26: the old postMessage was fire-and-forget
-            // (like the pre-M57 call path) — a tab still loading
+            // The old postMessage was fire-and-forget
+            // (like the older call path), a tab still loading
             // (listener not mounted) lost the refresh with no
-            // error. Mirror M57: ask for an ack over a
+            // error. Mirror: ask for an ack over a
             // MessageChannel port and reload the tab if none
             // arrives in 1500ms — the reload re-fetches the room,
             // so the refresh intent survives. The tab was still
@@ -579,7 +579,7 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-// Audit-5 LOW-7: a dismissed (swiped-away) notification also clears
+// A dismissed (swiped-away) notification also clears
 // its message counter — a dismissal means the user caught up or
 // discarded it, so the next push must count from 1 again. The
 // existence guard covers browsers that fire close on replacement:

@@ -4,7 +4,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
 
-// Audit-4 L6: does this JWT carry a `kid` header (asymmetric
+// Does this JWT carry a `kid` header (asymmetric
 // signing)? getClaims verifies kid tokens LOCALLY (signature +
 // expiry only) — a deleted/globally-revoked user's token would pass
 // until expiry. HS tokens (no kid) already get a server check:
@@ -80,7 +80,7 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
       throw new Error("Unauthorized: No user ID found in token");
     }
 
-    // Audit-4 L6: revocation/existence check on the asymmetric path.
+    // Revocation/existence check on the asymmetric path.
     // getClaims verified this token's signature + expiry, but for
     // kid tokens that check is local-only — it never asks GoTrue
     // whether the user still exists / the token was revoked. A

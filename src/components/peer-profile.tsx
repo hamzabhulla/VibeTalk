@@ -44,7 +44,7 @@ export function PeerProfileSheet({
     enabled: open && !!userId,
   });
 
-  // Audit-3 A4-N29: in-flight guard for getOrCreateDm (same M46
+  // In-flight guard for getOrCreateDm (same
   // pattern as People) — the Message button stays enabled during
   // flight without it, and double-taps fired duplicate DM calls.
   // Ref guards; state mirrors for the disabled UI.

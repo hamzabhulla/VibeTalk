@@ -8,7 +8,7 @@ function formatTime(s: number): string {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-// Audit-3 A4-N23: 10-minute cap — an uncapped recorder could run for
+// 10-minute cap, an uncapped recorder could run for
 // hours and produce a multi-hundred-MB clip.
 const MAX_SECONDS = 10 * 60;
 
@@ -108,7 +108,7 @@ export function VoiceRecorder({
     }
   };
 
-  // Audit-3 A4-N23: when the cap hits, stop recording but keep the
+  // When the cap hits, stop recording but keep the
   // clip — the user can still send or discard it.
   useEffect(() => {
     if (seconds < MAX_SECONDS || capped) return;
@@ -166,7 +166,7 @@ export function VoiceRecorder({
         )}
         <span className="relative inline-flex h-3 w-3 rounded-full bg-destructive" />
       </span>
-      {/* Audit-3 A4-N23: visible countdown against the 10-minute cap. */}
+      {/* Visible countdown against the 10-minute cap. */}
       <span
         className={`w-24 shrink-0 text-sm font-bold tabular-nums ${seconds >= MAX_SECONDS - 60 ? "text-destructive" : ""}`}
       >

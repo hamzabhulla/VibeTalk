@@ -1,5 +1,5 @@
 // Vercel build of the same app — SAME Lovable preset as vite.config.ts
-// (audit-2 M75). The old file hand-rolled the preset's plugins (tanstackStart
+// The old file hand-rolled the preset's plugins (tanstackStart
 // + nitro + viteReact + tailwindcss + tsConfigPaths + its own VITE_*
 // injection) and had ALREADY drifted: it missed the error-logger plugins,
 // the devtools plugin, sandbox detection, and the dev NODE_ENV define — and

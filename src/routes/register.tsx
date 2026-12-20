@@ -12,7 +12,7 @@ import { AuthShell, IconArrow, IconEye, IconLock, IconMail, IconPerson } from "@
 
 export const Route = createFileRoute("/register")({
   component: RegisterPage,
-  // M39: accept the same ?next= return-to param as /login (mirrors
+  // Accept the same ?next= return-to param as /login (mirrors
   // login's validateSearch) so a deep link survives login → register.
   validateSearch: (search: Record<string, unknown>): { next?: string } => ({
     next: typeof search.next === "string" ? search.next : undefined,
@@ -42,17 +42,17 @@ function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
-  // M62: resend cooldown (60s).
+  // Resend cooldown (60s).
   const resendCooldown = useResendCooldown(60);
   const { next } = Route.useSearch();
 
-  // Audit-2 L26: same shared safeNextPath as /login (see
-  // src/lib/safe-next.ts). Audit-3 L26-wiring: full-document replace,
+  // Same shared safeNextPath as /login (see
+  // src/lib/safe-next.ts). Full-document replace,
   // NOT navigate({ to: safeNext }) — `to` is a pure pathname, so the
   // built location would carry the query/hash inside the pathname
   // with empty search (it lands only via the pushState + load
   // re-parse — contract-violating and fragile). Replace keeps
-  // M39 (no back-button loop to /register).
+  // (no back-button loop to /register).
   const safeNext = safeNextPath(next);
   const goNext = useCallback(() => {
     window.location.replace(safeNext);
@@ -64,12 +64,12 @@ function RegisterPage() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // M52: HTML `required` accepts whitespace-only ("   ").
+    // HTML `required` accepts whitespace-only (" ").
     if (!displayName.trim()) {
       toast.error("Please enter a display name.");
       return;
     }
-    // M57: shared password policy (was: HTML minLength only, no max).
+    // Shared password policy (was: HTML minLength only, no max).
     const pwError = passwordPolicyError(password);
     if (pwError) {
       toast.error(pwError);
@@ -77,7 +77,7 @@ function RegisterPage() {
     }
     setBusy(true);
     try {
-      // Audit-4 M1: register through the server fn — the password
+      // Register through the server fn, the password
       // policy is enforced server-side there. The old client signUp
       // let a console/curl call bypass min-8, the blocklist, and the
       // 72-byte cap. The server fn returns no session: with Confirm
@@ -94,13 +94,13 @@ function RegisterPage() {
       });
       setEmailSent(true);
     } catch (err) {
-      // Audit-4 L9: never toast the raw server error. A GoTrue /
+      // Never toast the raw server error. A GoTrue /
       // admin error detail here would be an enumeration oracle if
       // email-confirm is ever turned off (and leaks internals even
       // today). Only two messages are safe to surface: the
       // rate-limit message (reveals nothing about the email — same
       // pattern as join's probe) and a transport failure (my
-      // network, not the account — L3 pattern). Everything else
+      // network, not the account, pattern). Everything else
       // gets the same generic message the server fn itself uses.
       const msg = err instanceof Error ? err.message : "";
       if ((err as { name?: string } | null)?.name === "AuthRetryableFetchError") {
@@ -115,12 +115,12 @@ function RegisterPage() {
     }
   };
 
-  // M53: one-click resend for the verification email (mirrors /join).
+  // One-click resend for the verification email (mirrors /join).
     // Without it, "try registering again" re-submits the same email —
     // for an already-confirmed account signUp silently returns a
     // fake user with no email sent, so the user waits for a mail
     // that never comes.
-  // Audit-3 A2-N2: neutral resend (same as /login + /auth/callback) —
+  // Neutral resend (same as /login + /auth/callback),
   // GoTrue's resend distinguishes a confirmed account (error) from an
   // unconfirmed one (success); toasting the raw error was a
   // confirmed-account enumeration oracle. Every non-transport outcome
@@ -129,9 +129,9 @@ function RegisterPage() {
   const RESEND_NEUTRAL =
     "If this email has an unverified account, a verification link is on its way.";
   const onResend = async () => {
-    // Audit-3 A2-N8: handler-level cooldown gate (see login.tsx).
+    // Handler-level cooldown gate (see login.tsx).
     if (resendCooldown.coolingDown) return;
-    // Audit-4 L4: L16 email guard (same as login's onResend).
+    // Email guard (same as login's onResend).
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
       toast.error("Enter your email address first.");
@@ -165,7 +165,7 @@ function RegisterPage() {
     }
   };
 
-  // Audit-2 L28: never flash the form to a logged-in user. While
+  // Never flash the form to a logged-in user. While
   // the session is still loading a hard navigate here showed the
   // full form for a beat before the redirect fired; and gating on
   // `loading` alone would still flash one frame after load (the
@@ -184,7 +184,7 @@ function RegisterPage() {
     return (
       <AuthShell
         heading="Check your inbox"
-        // M61: "We sent" promised delivery the app can't guarantee
+        // "We sent" promised delivery the app can't guarantee
         // (Supabase returns success for duplicates too, and a
         // misconfigured SMTP sends nothing). "On its way" + the
         // resend button below is the honest version.
@@ -298,7 +298,7 @@ function RegisterPage() {
         <p>Already have an account?</p>
         <Link to="/login" search={{ next }} className="text-link">Log in</Link>
       </div>
-      {/* Audit-3 A3-06: carry ?next= into /join (see login.tsx). */}
+      {/* Carry ?next= into /join (see login.tsx). */}
       <Link to="/join" search={{ next }} className="outline-join-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
           <circle cx="8" cy="15" r="4" />

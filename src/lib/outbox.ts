@@ -2,7 +2,7 @@
  * Offline outbox (WhatsApp-style): messages composed while offline are queued
  * in IndexedDB and auto-sent when connectivity returns.
  *
- * Audit-3 A4-N21: the outbox stores bodies PLAINTEXT at rest in
+ * The outbox stores bodies PLAINTEXT at rest in
  * IndexedDB — local-device exposure (anyone with the device / browser
  * profile can read queued messages). E2EE rooms' entries are envelopes,
  * so their bodies are ciphertext, but non-E2EE text and attachment
@@ -24,23 +24,23 @@ export type OutboxEntry = {
   fileSize?: number;
   fileBlob?: Blob;
   createdAt: number;
-  // Audit-2 H9: server rejections per entry. At OUTBOX_MAX_FAILURES the
+  // Server rejections per entry. At OUTBOX_MAX_FAILURES the
   // entry is quarantined (automatic flushes skip it; the user retries
   // or deletes it). Old entries lack these fields — read as 0 / false.
   failures?: number;
   lastFailedAt?: number;
   quarantined?: boolean;
-  // Audit-2 M29: queue-time E2EE — the body is ALREADY an E2E1:
+  // Queue-time E2EE, the body is ALREADY an E2E1:
   // envelope; flush must send it as-is, never re-encrypt. Old
   // entries lack this field — read as false (flush encrypts them).
   encrypted?: boolean;
 };
 
-/** Audit-2 H9: server rejections before an entry is quarantined. */
+/** Server rejections before an entry is quarantined. */
 export const OUTBOX_MAX_FAILURES = 3;
 
 /**
- * Audit-3 A4-N35: queue caps — an uncapped outbox grows without bound
+ * Queue caps, an uncapped outbox grows without bound
  * while offline (IndexedDB quota errors, huge flushes). 200 entries /
  * 2 GB total (a 1 GB file + text headroom). queueMessage throws
  * OutboxFullError past either cap; callers surface its message.
@@ -56,7 +56,7 @@ export class OutboxFullError extends Error {
 }
 
 /**
- * Audit-2 H9: is this flush failure transient (retry later, don't count)
+ * Is this flush failure transient (retry later, don't count)
  * or a server rejection (the entry is likely poisoned — count it)?
  * - Transient: network-level failures, and E2EE keys not ready yet
  *   (local, never sent). An outage must NOT quarantine the whole queue.
@@ -68,13 +68,13 @@ export function classifyFlushError(err: unknown): "transient" | "poison" {
   const name = (err as { name?: string } | null)?.name ?? "";
   if (name === "E2EENotReadyError") return "transient";
   if (err instanceof TypeError) return "transient";
-  // Audit-6 E-N2: a nullish rejection (a promise rejected with no
+  // A nullish rejection (a promise rejected with no
   // reason) crashed the property reads below — the classifier
   // throwing INSIDE the flush's catch aborted the whole flush
   // instead of counting the entry. A reason-less failure carries
   // no transient signal; count it (poison) and move on.
   if (err === null || err === undefined) return "poison";
-  // Audit-5 B3-LOW: poison checks must beat message substrings. A
+  // Poison checks must beat message substrings. A
   // bare 502/503/504 or "network" match against the error MESSAGE
   // classified a poisoned entry as transient (e.g. a server
   // rejection whose message mentioned "503") — the transient
@@ -90,14 +90,14 @@ export function classifyFlushError(err: unknown): "transient" | "poison" {
   const status = e.status ?? e.originalResponse?.getStatus?.() ?? 0;
   if (Number.isFinite(status) && status !== 0) return "poison";
   const msg = err instanceof Error ? err.message : "";
-  // Audit-6 E-N1: a statusless DEFINITIVE refusal whose text
+  // A statusless DEFINITIVE refusal whose text
   // happens to contain an outage word still classified transient
   // ("storage quota: network volume full" -> matched "network" ->
   // never counted, never quarantined, flush stalled behind it
-  // forever — the LOW-10 residual). Per-entry refusal phrases win
+  // forever, the residual). Per-entry refusal phrases win
   // over the outage substrings below; a genuine connectivity
   // failure's message contains none of these.
-  // Audit-7 E1: the phrase list was narrower than real refusal
+  // The phrase list was narrower than real refusal
   // wording — two more executed shapes slipped through on their
   // outage words: "not a member of this network group (room
   // deleted)" (matched "network") and "message too long: upload
@@ -145,7 +145,7 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 /**
- * Audit-3 A4-N4: the caller may pin the entry id. The send path does
+ * The caller may pin the entry id. The send path does
  * so: the entry id IS the server idempotency key (clientId), so a
  * message whose first send attempt inserted but whose response was
  * lost re-sends with the SAME key and dedupes instead of duplicating.
@@ -160,8 +160,8 @@ export async function queueMessage(
     createdAt: Date.now(),
   };
   const db = await openDb();
-  // Audit-3 A4-N35: enforce the queue caps before the put. Same-id
-  // re-queues (the A4-N4 retry path) don't count against the cap —
+  // Enforce the queue caps before the put. Same-id
+  // re-queues (the retry path) don't count against the cap,
   // the put below overwrites the existing entry, it doesn't add one.
   let existing: OutboxEntry[];
   try {
@@ -172,7 +172,7 @@ export async function queueMessage(
       req.onerror = () => reject(req.error);
     });
   } catch (err) {
-    // Audit-6 E-N6: this read-failure path used to reject WITHOUT
+    // This read-failure path used to reject WITHOUT
     // closing — the one leaked connection in the module (every
     // other path closes).
     db.close();
@@ -225,7 +225,7 @@ export async function getQueuedMessages(): Promise<OutboxEntry[]> {
 }
 
 /**
- * Audit-3 A4-N3: the outbox is namespaced by userId. The old shape
+ * The outbox is namespaced by userId. The old shape
  * filtered by roomId only, so on a shared browser Bob saw Alice's
  * queued bubbles rendered as his own — and the next flush SENT them
  * as Bob's messages (flush attributes to the current session).
@@ -255,7 +255,7 @@ export async function removeQueuedMessage(id: string): Promise<void> {
   });
 }
 
-/** Audit-2 H9: patch an entry in place (failure counting, quarantine, retry). */
+/** Patch an entry in place (failure counting, quarantine, retry). */
 export async function updateQueuedMessage(
   id: string,
   patch: Partial<Pick<OutboxEntry, "failures" | "lastFailedAt" | "quarantined">>,
@@ -270,10 +270,10 @@ export async function updateQueuedMessage(
       if (existing) {
         store.put({ ...existing, ...patch });
       } else {
-        // Audit-6 E-N7: a patch for a missing entry used to vanish
+        // A patch for a missing entry used to vanish
         // silently. The flush patches entries it just read, so a
         // miss means the entry was removed mid-flush — worth a log
-        // line (M13 never-swallow pattern), not a silent resolve.
+        // line (never-swallow pattern), not a silent resolve.
         console.warn(`[outbox] updateQueuedMessage: no entry ${id} — patch dropped (removed mid-flush?).`);
       }
     };

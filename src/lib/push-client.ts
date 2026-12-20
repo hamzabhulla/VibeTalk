@@ -12,7 +12,7 @@ export function pushSupported(): boolean {
 }
 
 /**
- * Audit-4 L29: `navigator.serviceWorker.ready` can hang forever
+ * `navigator.serviceWorker.ready` can hang forever
  * (a wedged SW registration) — every awaiter used to stick with
  * no timeout, no error, no recovery. The heal set healing=true
  * before awaiting it, so one hung `ready` blocked every later
@@ -45,10 +45,10 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 /**
- * M38: is this browser subscription stale w.r.t. the CURRENT VAPID key?
+ * Is this browser subscription stale w.r.t. The CURRENT VAPID key?
  * After a VAPID key rotation, a subscription created under the old key
  * fails every send with 401/403 — and the old subscribeToPush reused
- * it blindly (`existing ?? subscribe(...)`), so push silently died
+ * it blindly (`existing ?? Subscribe`), so push silently died
  * for that browser until the user toggled. Compare the subscription's
  * recorded applicationServerKey against the current env key. Fail
  * open (not stale) when either side is unavailable.
@@ -58,10 +58,10 @@ export function pushSubscriptionVapidStale(
   vapidKey?: string | null,
 ): boolean {
   try {
-    // Audit-2 M72: compare against the EFFECTIVE key (server key when
+    // Compare against the EFFECTIVE key (server key when
     // resolveVapidPublicKey provided one) — the VITE_ var is only the
     // fallback. Callers that resolved the key pass it in.
-    // Audit-2 L68: the key is trimmed first — a copied key with a
+    // The key is trimmed first, a copied key with a
     // trailing newline/space is a DIFFERENT key to urlBase64 decode
     // and would have flagged every subscription stale. An empty
     // key after trim means "unavailable" (fail open); a non-empty
@@ -86,7 +86,7 @@ export function pushSubscriptionVapidStale(
   }
 }
 /**
- * Audit-2 M72: resolve the VAPID public key the client must subscribe
+ * Resolve the VAPID public key the client must subscribe
  * with. The SERVER key (via getVapidPublicKey) is authoritative —
  * subscribing with it makes drift impossible by construction. The
  * VITE_ var is only a fallback when the server fn is unavailable
@@ -99,7 +99,7 @@ let cachedServerVapidKey: string | null | undefined;
 export async function resolveVapidPublicKey(
   getServerVapidKey?: () => Promise<{ publicKey?: string | null } | null>,
 ): Promise<string | null> {
-  // Audit-4 L23: an empty/whitespace-only key is NOT a key — the
+  // An empty/whitespace-only key is NOT a key, the
   // old `??` kept "" as a real value, bypassing the fallback and
   // caching "" for the page load (subscribeToPush then returned
   // null even though a valid fallback key existed). Normalize to
@@ -126,10 +126,10 @@ export async function subscribeToPush(
 ): Promise<PushKeys | null> {
   if (!pushSupported()) return null;
   if (Notification.permission === "denied") return null;
-  // Audit-2 M72: subscribe with the SERVER key (see
+  // Subscribe with the SERVER key (see
   // resolveVapidPublicKey) — never with a possibly-drifted copy.
   const vapidKey = await resolveVapidPublicKey(getServerVapidKey);
-  // Audit-2 L97: a missing VAPID key used to fail silently here
+  // A missing VAPID key used to fail silently here
   // (subscribeToPush returned null, toggle did nothing). Diagnostics
   // already show "Server push keys not configured" — log it too so
   // a console trace explains the dead toggle.
@@ -137,11 +137,11 @@ export async function subscribeToPush(
     console.warn("[push] no VAPID public key available — push subscription skipped (server keys not configured).");
     return null;
   }
-  // Audit-4 L29: bounded wait for the SW registration (see
+  // Bounded wait for the SW registration (see
   // serviceWorkerReady) — a hung `ready` used to stick here.
   const reg = await serviceWorkerReady();
   const existing = await reg.pushManager.getSubscription();
-  // M38: a subscription created under a rotated-out VAPID key fails
+  // A subscription created under a rotated-out VAPID key fails
   // every send with 401/403 — drop it and subscribe fresh instead of
   // reusing it blindly.
   const stale = existing ? pushSubscriptionVapidStale(existing, vapidKey) : false;
@@ -172,7 +172,7 @@ export async function subscribeToPush(
 
 /**
  * Remove THIS browser's push subscription (server row + browser subscription).
- * M31: the old version swallowed the server-delete failure
+ * The old version swallowed the server-delete failure
  * (`remove(endpoint).catch(() => undefined)`) and the outer catch
  * swallowed everything else — so a failed delete left the
  * push_subscriptions row alive, the OFF flag was already false (so the
@@ -180,7 +180,7 @@ export async function subscribeToPush(
  * a browser whose user had turned notifications OFF. Now the delete
  * is retried + VERIFIED via `check`, and a failure THROWS so the
  * caller can surface it and must not claim OFF.
- * Audit-4 H3: the old !sub branch called removeAll() — deleting EVERY
+ * The old !sub branch called removeAll(), deleting EVERY
  * push row for the user — whenever this browser had no live
  * subscription. Toggling notifications OFF on a phone with no live
  * sub silently killed desktop push while the UI said only this
@@ -190,7 +190,7 @@ export async function subscribeToPush(
  * service 404/410s it and the server deletes it). removeAll lives
  * ONLY in the explicit sign-out-everywhere path (auth-context),
  * never in a per-device toggle.
- * Audit-4 L22: the old !pushSupported() branch returned SILENTLY
+ * The old !pushSupported() branch returned SILENTLY
  * (success without removing or verifying anything) and the
  * toggles claimed OFF. Now it THROWS — this fn's contract is
  * "throws unless the removal is verified", and a caller that
@@ -200,24 +200,24 @@ export async function subscribeToPush(
  * the call and claims OFF for the local/in-tab part only).
  * Residual: a row orphaned by push support flipping true→false
  * after enrollment can't be enumerated (no endpoint) — it
- * self-cleans via 404/410 on first delivery, per H3 above.
+ * self-cleans via 404/410 on first delivery, above.
  */
 export async function unsubscribeFromPush(
   remove: (endpoint: string) => Promise<unknown>,
   check?: (endpoint: string) => Promise<{ registered: boolean }>,
 ): Promise<void> {
-  // Audit-4 L22: no silent success — without push support there
+  // No silent success, without push support there
   // is no endpoint to remove or verify. Callers guard with
   // pushSupported() (toggles do); this throw is for a caller
   // that forgets the guard.
   if (!pushSupported())
     throw new Error("Push is not supported in this browser — the subscription could not be removed or verified.");
-  // Audit-4 L29: bounded wait (see serviceWorkerReady) — a
+  // Bounded wait (see serviceWorkerReady), a
   // hung `ready` used to stick here with no error.
   const reg = await serviceWorkerReady();
   const sub = await reg.pushManager.getSubscription();
   if (!sub) {
-    // No live subscription — nothing device-scoped to remove (H3).
+    // No live subscription, nothing device-scoped to remove.
     return;
   }
   const endpoint = sub.endpoint;
@@ -257,7 +257,7 @@ export async function unsubscribeFromPush(
 export async function currentPushEndpoint(): Promise<string | null> {
   if (!pushSupported()) return null;
   try {
-    // Audit-4 L29: bounded wait (see serviceWorkerReady) — a
+    // Bounded wait (see serviceWorkerReady), a
     // hung `ready` used to stick here; the catch returns null.
     const reg = await serviceWorkerReady();
     const sub = await reg.pushManager.getSubscription();

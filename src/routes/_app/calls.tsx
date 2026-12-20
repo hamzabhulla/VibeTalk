@@ -14,7 +14,7 @@ import { ArrowDownLeft, ArrowUpRight, Phone, Trash2, Video } from "lucide-react"
 
 export const Route = createFileRoute("/_app/calls")({
   component: CallsPage,
-  // Audit-4 L80: this route consumes no search keys.
+  // This route consumes no search keys.
   validateSearch: () => ({}),
   head: () => ({
     meta: [
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_app/calls")({
 });
 
 function callLabel(r: CallRecord): string {
-  // Audit-2 L55: a 30s call rendered "· 0 min" — show "<1 min" under 60s.
+  // A 30s call rendered "· 0 min", show "<1 min" under 60s.
   const dur =
     r.duration_seconds > 0
       ? ` · ${r.duration_seconds < 60 ? "<1 min" : `${Math.floor(r.duration_seconds / 60)} min`}`
@@ -44,7 +44,7 @@ function callLabel(r: CallRecord): string {
 
 function CallsPage() {
   const isDesktop = useIsDesktop();
-  // Audit-2 M17: breakpoint unknown (SSR / pre-hydration) — render a
+  // Breakpoint unknown (SSR / pre-hydration), render a
   // query-free placeholder, not a branch (the server renders the
   // same tree, so there is no hydration mismatch).
   if (isDesktop === null) {
@@ -61,7 +61,7 @@ function CallsPage() {
   }
 
   // Desktop: the redesigned Calls history (desktop mockup pass,
-  // 2026-10-20 — Audit-7 D-I5: the old comment here claimed this
+  // 2026-10-20, the old comment here claimed this
   // route was "not a redesign"; it is one).
   return <DesktopCalls />;
 }
@@ -72,8 +72,8 @@ function DesktopCalls() {
   const deleteHistory = useServerFn(deleteCallHistory);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [clearingAll, setClearingAll] = useState(false);
-  // Audit-2 L49: cursor pages (was a hard 50-row cap with no way to
-  // see older history). The ["calls"] key is unchanged, so the M43
+  // Cursor pages (was a hard 50-row cap with no way to
+  // see older history). The ["calls"] key is unchanged, so the
   // realtime invalidation below still refreshes every page.
   const {
     data: pages,
@@ -91,7 +91,7 @@ function DesktopCalls() {
   });
   const calls = pages?.pages.flatMap((p) => p.calls) ?? [];
 
-  // Audit-2 L49: delete one row / clear all — confirm first, then
+  // Delete one row / clear all, confirm first, then
   // invalidate ["calls"] so both lists re-read.
   const onDeleteOne = async (id: string, peerName: string) => {
     if (!window.confirm(`Delete this call with ${peerName} from your history?`)) return;
@@ -118,12 +118,12 @@ function DesktopCalls() {
     }
   };
 
-  // M43: a finished/missed call must appear without a remount — a
+  // A finished/missed call must appear without a remount, a
   // call that ends on another device/tab writes a new `calls` row;
   // subscribe to it (mirrors InboxPane's "rooms-list" channel). The
   // same-tab case is covered by the CallProvider's onCallFinished
   // invalidation.
-  // Audit-3 A6-N6: M55 liveness (was a bare .subscribe()) — same
+  // Liveness (was a bare .subscribe()), same
   // treatment as MobileCalls: status callback, disconnected ref,
   // refresh ["calls"] on re-SUBSCRIBED, amber badge while down.
   const [callsLive, setCallsLive] = useState(false);
@@ -167,7 +167,7 @@ function DesktopCalls() {
           <p className="mt-1 text-[14.5px] font-semibold text-muted-foreground">
             Your call history. Start a call from People or from a direct conversation.
           </p>
-          {/* Audit-3 A6-N6: visible when the calls realtime channel is down. */}
+          {/* Visible when the calls realtime channel is down. */}
           {!callsLive && (
             <span
               className="mt-3 inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400"
@@ -178,7 +178,7 @@ function DesktopCalls() {
             </span>
           )}
         </div>
-        {/* Audit-2 L49: clear-all (only when there is history to
+        {/* Clear-all (only when there is history to
             clear). Mockup: quiet text button, header right, turns
             red on hover. */}
         {!isLoading && !isError && calls.length > 0 && (
@@ -192,7 +192,7 @@ function DesktopCalls() {
           </button>
         )}
       </div>
-      {/* Audit-3 A3-10: list semantics for the rows. Mockup grid:
+      {/* List semantics for the rows. Mockup grid:
           two columns, gap 14. */}
       <div className="mt-6 grid items-start gap-[14px] md:grid-cols-2" role="list">
         {isLoading ? (
@@ -200,8 +200,8 @@ function DesktopCalls() {
             Loading calls…
           </p>
         ) : isError ? (
-          // M19: a load failure is NOT "no calls yet" — say so.
-          // Audit-2 L52: offer a retry instead of a dead end.
+          // A load failure is NOT "no calls yet", say so.
+          // Offer a retry instead of a dead end.
           <div className="col-span-full py-16 text-center">
             <p className="text-sm text-muted-foreground">
               Couldn&apos;t load call history. Check your connection and try again.
@@ -276,7 +276,7 @@ function DesktopCalls() {
                 className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[10px] bg-primary text-primary-foreground transition-colors hover:bg-[#16a34a] disabled:opacity-50"
                 aria-label={`${r.type === "video" ? "Video call" : "Call"} ${r.peer_name}`}
                 title="Call back"
-                // Audit-3 A5-N16: redial with the row's own type.
+                // Redial with the row's own type.
                 onClick={() =>
                   void startCall(r.peer_id, r.peer_name, r.type === "video" ? "video" : "voice")
                 }
@@ -291,7 +291,7 @@ function DesktopCalls() {
           ))
         )}
       </div>
-      {/* Audit-2 L49: older pages load on demand. */}
+      {/* Older pages load on demand. */}
       {hasNextPage && (
         <div className="mt-4 text-center">
           <button

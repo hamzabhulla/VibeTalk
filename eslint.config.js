@@ -33,7 +33,7 @@ export default tseslint.config(
         },
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      // Audit-4 L74: unused vars are errors (was off — dead code
+      // Unused vars are errors (was off, dead code
       // never flagged anywhere). Mirrors tsconfig noUnusedLocals.
       // ignoreRestSiblings allows the omit-key destructure
       // (`const { x, ...rest }`) — tsc treats rest siblings the
@@ -41,7 +41,7 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
     },
   },
-  // Audit-3 A3-N10: deploy-critical build scripts are linted too
+  // Deploy-critical build scripts are linted too
   // (plain Node ESM — no TS, no React rules).
   {
     files: ["scripts/**/*.mjs"],
@@ -54,7 +54,7 @@ export default tseslint.config(
       "no-console": "off",
     },
   },
-  // Audit-4 L74: the hand-written service worker is linted too
+  // The hand-written service worker is linted too
   // (classic script, ServiceWorker globals — bare `clients` /
   // `registration` / `skipWaiting` are NOT browser globals, so
   // without this block a future bare use would read as undefined).

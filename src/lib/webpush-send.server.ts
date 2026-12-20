@@ -10,12 +10,12 @@ import { isAllowedPushEndpoint } from "@/lib/push-endpoint-allowlist";
 import { NOTIFICATION_PREVIEW_HIDDEN } from "@/lib/notifications";
 
 /**
- * Audit-2 M73: config errors must NOT be swallowed like delivery
+ * Config errors must NOT be swallowed like delivery
  * failures. A missing SUPABASE_SERVICE_ROLE_KEY (or VAPID key) breaks
  * EVERY push, forever — and notifyNewMessage used to return silently,
  * so the message sent fine while push never fired. Log loudly, but
  * throttled: without dedup, every message would spam the same line.
- * Audit-4 L39: the old once-per-process dedup meant a RECURRING
+ * The old once-per-process dedup meant a RECURRING
  * break of the same kind was never logged again (keys break ->
  * fixed -> break again -> silence). Throttle instead: a repeat
  * logs again after the cooldown, so a recurring break re-appears
@@ -34,14 +34,14 @@ function logPushConfigErrorThrottled(message: string): void {
 }
 
 /**
- * M72: single source for the VAPID subject (sender-contact URL, the
+ * Single source for the VAPID subject (sender-contact URL, the
  * `sub` claim). Was a hardcoded Cloudflare origin triplicated at 3 call
  * sites, so Vercel-sent pushes misidentified their origin and one edit
  * left the other two drifting. Set VAPID_SUBJECT per host; default is
  * the Cloudflare origin (Vercel: https://vibetalk-one.vercel.app).
  */
 export function vapidSubject(): string {
-  // Audit-3 A3-N12: warn once per process when the default is in use —
+  // Warn once per process when the default is in use,
   // the default is correct for Cloudflare and wrong for Vercel, and a
   // missing Vercel var previously failed silently (misidentified `sub`).
   if (!process.env.VAPID_SUBJECT && !vapidSubjectWarned) {
@@ -56,7 +56,7 @@ export function vapidSubject(): string {
 
 const te = new TextEncoder();
 
-// Audit-3 A3-N12: one-time flag for the unset-VAPID_SUBJECT warning.
+// One-time flag for the unset-VAPID_SUBJECT warning.
 let vapidSubjectWarned = false;
 
 export type PushSubscriptionJSON = {
@@ -137,7 +137,7 @@ async function hkdfExpand(
 
 /** Encrypt a push payload per RFC 8291 (content encoding "aes128gcm"). */
 /**
- * Audit-4 L33: the subscription's stored keys are provably
+ * The subscription's stored keys are provably
  * corrupt (bad base64, wrong length, or a point not on P-256).
  * The subscription can NEVER receive a push, so sendWebPush
  * maps this — and ONLY this — to synthetic 410 ("gone") for
@@ -161,7 +161,7 @@ export async function encryptPush(
   localPublicKey: Uint8Array<ArrayBuffer>;
   salt: Uint8Array<ArrayBuffer>;
 }> {
-  // Audit-4 L33: the decode + length checks are pure functions
+  // The decode + length checks are pure functions
   // of the stored keys — a failure here is deterministic key
   // corruption, never transient. Each key is decoded separately
   // so the error names the bad one.
@@ -182,10 +182,10 @@ export async function encryptPush(
     );
   }
   if (subPub.length !== 65) throw new InvalidSubscriptionKeyError("p256dh must be 65 bytes");
-  // Audit-4 M13: the auth secret must be 16 bytes (RFC 8291 §3.3).
+  // The auth secret must be 16 bytes (RFC 8291 §3.3).
   // A wrong-length auth used to "encrypt successfully" (HKDF
   // accepts any-length inputs) into a ciphertext no browser could
-  // ever decrypt — silently lost, no throw, so sendWebPush's M56
+  // ever decrypt, silently lost, no throw, so sendWebPush's
   // synthetic-410 cleanup never fired and the corrupt row was
   // retried on every message forever. Now it throws like a bad
   // p256dh, and the row gets deleted as gone.
@@ -195,7 +195,7 @@ export async function encryptPush(
     "deriveBits",
   ]);
   const ephPub = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
-  // Audit-4 L33: importKey of a 65-byte raw point fails with
+  // ImportKey of a 65-byte raw point fails with
   // DataError ONLY when the point is not on P-256 (corrupt key).
   // Any other failure (OperationError, …) is transient — re-throw
   // it so sendWebPush does NOT map it to 410 and delete a
@@ -282,7 +282,7 @@ export async function vapidAuthHeader(
   vapidPrivateKeyB64: string,
   subject: string,
 ): Promise<string> {
-  // Audit-2 M73: a malformed key must throw a VAPID-marked error, not
+  // A malformed key must throw a VAPID-marked error, not
   // a bare atob/WebCrypto message ("Invalid character") — the
   // notifyNewMessage config-error scan classifies by message, and an
   // unmarked error would be swallowed again as a delivery failure.
@@ -332,13 +332,13 @@ export async function sendWebPush(
   sub: PushSubscriptionJSON,
   plaintext: string,
   vapid: { publicKey: string; privateKey: string; subject: string },
-  // Audit-2 L77: default TTL 86400 (24h) — a chat notification
+  // Default TTL 86400 (24h), a chat notification
   // delivered a day late is stale/misleading. 3600s (1h) is the
   // default; callers that need less (missed-call ping 300s, call
   // invite 30s) pass it explicitly and are unaffected.
   ttlSeconds = 3600,
 ): Promise<{ ok: boolean; status: number }> {
-  // Audit-2 M48: defense in depth — even a row saved before the
+  // Defense in depth, even a row saved before the
   // save-time allowlist (or written by another path) must never make
   // the server POST to an arbitrary URL. status 0 = never sent (not
   // an HTTP status); callers only delete on 404/410, so a skipped
@@ -347,20 +347,20 @@ export async function sendWebPush(
     console.warn("[push] refusing to send to non-push-service endpoint");
     return { ok: false, status: 0 };
   }
-  // Audit-2 M61: fit the payload BEFORE encrypting (see fitPushPayload).
+  // Fit the payload BEFORE encrypting (see fitPushPayload).
   const fitted = fitPushPayload(plaintext);
-  // Audit-2 M56: a subscription whose stored keys are undecryptable
-  // (legacy row saved before M48's save-time validation — bad base64,
+  // A subscription whose stored keys are undecryptable
+  // (legacy row saved before the save-time validation, bad base64,
   // wrong length, or a point that is not on P-256) used to THROW out
   // of encryptPush, bypassing every caller's 404/410 cleanup — the
   // row lived forever and threw on every message. The keys are
   // provably corrupt, so the subscription can NEVER receive a push:
   // report it as 410 ("gone") so all three callers' existing
-  // 404/410 cleanup deletes the row (M49-scoped). This is NOT an
+  // 404/410 cleanup deletes the row. This is NOT an
   // HTTP 410 from a push service — no request was sent. Server-side
   // failures (vapidAuthHeader, fetch) still throw: a bad VAPID key
-  // or a network blip must never delete subscriptions (H21).
-  // Audit-4 L33: ONLY InvalidSubscriptionKeyError maps to 410 — the
+  // or a network blip must never delete subscriptions.
+  // ONLY InvalidSubscriptionKeyError maps to 410, the
   // old catch-all mapped EVERY encryptPush throw there, so a
   // transient WebCrypto failure would have deleted a healthy
   // subscription via the callers' 404/410 cleanup. A transient
@@ -381,7 +381,7 @@ export async function sendWebPush(
   }
   const audience = new URL(sub.endpoint).origin;
   const auth = await vapidAuthHeader(audience, vapid.publicKey, vapid.privateKey, vapid.subject);
-  // Audit-2 H22: a hanging push service must not hang the caller
+  // A hanging push service must not hang the caller
   // (sendMessage awaited this). 5s cap — the request is already sent
   // by then, so an abort only cuts the response wait, not delivery.
   const res = await fetch(sub.endpoint, {
@@ -396,7 +396,7 @@ export async function sendWebPush(
     body: body as unknown as BodyInit,
     signal: AbortSignal.timeout(5000),
   });
-  // Audit-2 M61: 413 = payload too large — a PAYLOAD problem, not a
+  // 413 = payload too large, a PAYLOAD problem, not a
   // dead subscription. Log it (the row must NOT be deleted — callers
   // only delete on 404/410, and this is neither). With fitPushPayload
   // in place this should be rare (a field other than title/body
@@ -408,7 +408,7 @@ export async function sendWebPush(
 }
 
 /**
- * Audit-2 M61: Web Push payloads are capped at 4096 bytes (RFC 8291).
+ * Web Push payloads are capped at 4096 bytes (RFC 8291).
  * A long room name (no server-side cap) + a 120-char preview can push
  * the JSON over the limit -> the push service 413s -> the row was
  * kept (correctly) but EVERY message re-413d forever. Fix: truncate
@@ -467,7 +467,7 @@ export function fitPushPayload(plaintext: string): string {
     const over = sizeOf() - BUDGET;
     obj.title = truncateTo(obj.title, Math.max(0, enc.encode(obj.title).length - over));
   }
-  // Audit-4 L24: the two cuts above each assume the OTHER field
+  // The two cuts above each assume the OTHER field
   // can stay intact — when the overflow exceeds EACH of body and
   // title individually, the title cut bottoms out at "…" and the
   // payload is STILL over budget (413, row kept, push fails).
@@ -487,7 +487,7 @@ export function fitPushPayload(plaintext: string): string {
  * registered push subscription. Best-effort: failures never break sending.
  */
 /**
- * Audit-4 M18: fetch ALL pages of a PostgREST select. An un-ranged
+ * Fetch ALL pages of a PostgREST select. An un-ranged
  * select is capped at 1000 rows, so a fan-out query over a big room
  * silently dropped every member past 1000 (no log, no error).
  * `fetchPage` receives the range for one page; pages run until a
@@ -515,7 +515,7 @@ export async function notifyNewMessage(
   roomId: string,
   senderId: string,
   messagePreview: string,
-  // H34: push TTL. Default 1h for normal messages (Audit-2 L77 —
+  // Push TTL. Default 1h for normal messages (
   // the old 24h default delivered day-old notifications); the
   // missed-call ping passes 300s — a "missed call" delivered hours
   // later is stale/misleading (the user would think it's a new
@@ -525,7 +525,7 @@ export async function notifyNewMessage(
   try {
     const vapidPublic = process.env.VAPID_PUBLIC_KEY;
     const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
-    // Audit-2 M73: a missing VAPID key is a CONFIG error, not a
+    // A missing VAPID key is a CONFIG error, not a
     // delivery failure — the old silent return hid a dead push
     // pipeline behind normally-sending messages.
     if (!vapidPublic || !vapidPrivate) {
@@ -535,12 +535,12 @@ export async function notifyNewMessage(
       return;
     }
 
-    // Muted chats never push. M33: fail CLOSED on the members query
+    // Muted chats never push. Fail CLOSED on the members query
     // error — the old code fell back to unfiltered members, so a
     // missing is_muted column (chat-actions SQL unrun) silently
     // ignored every mute. When the mute state is unknown, don't push:
     // a missed notification is safer than violating a mute.
-    // Audit-4 M18: paginated (see fetchAllPages) — the old
+    // Paginated (see fetchAllPages), the old
     // un-ranged select silently dropped members past 1000.
     const { rows: members, error: membersError } = await fetchAllPages(async (from, to) =>
       supabaseAdmin
@@ -560,11 +560,11 @@ export async function notifyNewMessage(
     const memberIds = members.filter((m) => !m.is_muted).map((m) => m.user_id);
     if (memberIds.length === 0) return;
 
-    // Audit-2 M59: the subs-query error was swallowed (error not even
+    // The subs-query error was swallowed (error not even
     // destructured) — a failed query (RLS, missing table, timeout)
     // silently sent no push at all. Log with the room id and return;
     // the members-query above already logs the same way.
-    // Audit-4 M18: paginated + IN-list chunked (500 ids) — the old
+    // Paginated + IN-list chunked (500 ids), the old
     // un-ranged select silently dropped subs past 1000, and a
     // >1000-id IN list blows up the URL.
     const subs: { endpoint: string; p256dh: string; auth: string; user_id: string }[] = [];
@@ -593,7 +593,7 @@ export async function notifyNewMessage(
     }
     if (!subs || subs.length === 0) return;
 
-    // Audit-4 H4: privacy-filtered sender name — the old code read
+    // Privacy-filtered sender name, the old code read
     // display_name raw, so a sender with Name->Private still had
     // their real name in every recipient's push title. Same rule as
     // callerNameForCallee (chat.functions.ts): is_name_public=false
@@ -660,7 +660,7 @@ export async function notifyNewMessage(
           : publicName;
       return roomName === "General" ? senderName : `${senderName} · ${roomName}`;
     };
-    // Audit-2 L70: per-recipient preview preference (lock-screen
+    // Per-recipient preview preference (lock-screen
     // privacy). Recipients with show_notification_previews=false get
     // only "New message" — no sender text / message body on the lock
     // screen. Pre-SQL the column doesn't exist (42703) -> fail open
@@ -668,10 +668,10 @@ export async function notifyNewMessage(
     // warned but also fails open (a missed preview beats a crash).
     const previewsOff = new Set<string>();
     {
-      // Audit-4 M18: paginated + IN-list chunked (500 ids), same as
+      // Paginated + IN-list chunked (500 ids), same as
       // the subs query — the old un-ranged select silently dropped
       // prefs past 1000, defaulting those members to previews ON.
-      // Audit-4 M22: retry a TRANSIENT prefs failure once — the old
+      // Retry a TRANSIENT prefs failure once, the old
       // code failed open (empty previewsOff) on the first error, so
       // a network blip sent full previews to members who turned
       // them off. A missing-column error (42703, pre-SQL) is
@@ -709,7 +709,7 @@ export async function notifyNewMessage(
       }
     }
     const fullBody = messagePreview || "sent you a message";
-    // H4: titles are per-recipient (the sender's name may be visible
+    // Titles are per-recipient (the sender's name may be visible
     // to a DM contact but hidden from everyone else).
     const payloadFor = (recipientId: string) =>
       JSON.stringify({
@@ -718,7 +718,7 @@ export async function notifyNewMessage(
         roomId,
         tag: `hcroom-msg-${roomId}`,
       });
-    // Audit-4 M12: the hidden payload's title is nameless and
+    // The hidden payload's title is nameless and
     // roomless ("VibeTalk") — the old code kept the per-recipient
     // title, so the lock screen still learned who + which room
     // while the body said "New message". roomId/tag stay (they
@@ -731,7 +731,7 @@ export async function notifyNewMessage(
         tag: `hcroom-msg-${roomId}`,
       });
 
-    // Audit-2 H22: cap the fan-out — the old code fired one parallel
+    // Cap the fan-out, the old code fired one parallel
     // fetch per subscription (a big room = unbounded parallel fetches,
     // and one hanging push service held the whole sendMessage up to
     // the Worker timeout). Batches of 10, each batch bounded by the
@@ -741,17 +741,17 @@ export async function notifyNewMessage(
     const sendOne = async (s: (typeof subs)[number]) => {
       const result = await sendWebPush(
         { endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth },
-        // Audit-2 L70: this recipient's preview preference picks
+        // This recipient's preview preference picks
         // the payload (full preview vs "New message").
         previewsOff.has(s.user_id) ? hiddenPayloadFor() : payloadFor(s.user_id),
         {
           publicKey: vapidPublic,
           privateKey: vapidPrivate,
-          subject: vapidSubject(), // M72: was a hardcoded literal
+          subject: vapidSubject(), // Was a hardcoded literal
         },
         ttlSeconds,
       );
-      // Audit-2 H21: delete ONLY on 404/410 — the only deterministic
+      // Delete ONLY on 404/410, the only deterministic
       // "subscription gone" signals. 401/403 was treated as "VAPID
       // auth dead" (rotated-out key), but it also fires for
       // server-side problems: VAPID public/private mismatch, a wrong
@@ -761,12 +761,12 @@ export async function notifyNewMessage(
       // they reopened the app. On 401/403 the row is KEPT (no
       // quarantine flag: a flag with no un-quarantine trigger would
       // strand rows; the recovery paths — key fixed → next send
-      // succeeds, or genuine rotation → M38 client staleness check
+      // succeeds, or genuine rotation → client staleness check
       // re-subscribes fresh — both converge on this row) and the
       // failure is logged as a server alert. 429/500 stay transient.
       // Drop dead subscriptions so we stop trying.
       if (!result.ok && (result.status === 404 || result.status === 410)) {
-        // Audit-2 M49: scope the delete to THIS user's row. The
+        // Scope the delete to THIS user's row. The
         // endpoint is browser-scoped, not account-scoped — two users
         // sharing one browser profile have the SAME endpoint, and an
         // endpoint-only delete wiped the other user's row too.
@@ -781,7 +781,7 @@ export async function notifyNewMessage(
         );
       }
     };
-    // Audit-3 A7-N4: bound the WHOLE fan-out — H22 capped concurrency
+    // Bound the WHOLE fan-out, capped concurrency
     // (10) and each send (5s), but batches ran sequentially, so a big
     // room with a slow/hanging push service cost (subs/10) × 5s while
     // sendMessage awaited (past Worker limits; the sender saw an
@@ -800,7 +800,7 @@ export async function notifyNewMessage(
         break;
       }
       const results = await Promise.allSettled(subs.slice(i, i + PUSH_FANOUT_CONCURRENCY).map(sendOne));
-      // Audit-2 M73 (extension of the audit's named fix): sendWebPush
+      // (extension of the earlier named fix): sendWebPush
       // THROWS on a malformed VAPID key (vapidAuthHeader) — without
       // this scan, allSettled would swallow that config error exactly
       // like the supabaseAdmin throw. Fetch/network rejections stay
@@ -811,7 +811,7 @@ export async function notifyNewMessage(
         }
       }
     }
-    // Audit-3 A7-N4: log skipped subs so a deadline-truncated fan-out
+    // Log skipped subs so a deadline-truncated fan-out
     // is visible (not silent partial delivery).
     if (skippedSubs > 0) {
       console.warn(
@@ -821,11 +821,11 @@ export async function notifyNewMessage(
   } catch (err) {
     // Push is best-effort; never let it break message sending. But a
     // CONFIG error (missing service-role key -> supabaseAdmin
-    // construction throw) must be loud — Audit-2 M73.
+    // construction throw) must be loud.
     if (err instanceof Error && /Missing Supabase environment variable/.test(err.message)) {
       logPushConfigErrorThrottled(`${err.message} — push disabled until the service-role key is configured.`);
     } else {
-      // Audit-4 M14: the old code swallowed EVERY other error
+      // The old code swallowed EVERY other error
       // silently — push lost with no trace while the message sent.
       // Log with room + sender so the failure is diagnosable.
       // Still best-effort: never rethrown, never breaks the send.

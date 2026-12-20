@@ -6,7 +6,7 @@ export const QUICK_REACT = ["❤️", "😂", "😮", "😢", "👍", "🔥"];
 export interface MenuState {
   messageId: string;
   body: string | null;
-  /** Audit-2 L33 / A4-N19: Copy disabled while the body is a
+  /** Copy disabled while the body is a
       placeholder (decrypting OR a terminal one) — it must never
       reach the clipboard. */
   copyDisabled: boolean;
@@ -15,7 +15,7 @@ export interface MenuState {
   mine: boolean;
   canEdit: boolean;
   canDelete: boolean;
-  /** Audit-2 M21: own message past the 5-minute edit/delete window — shows the hint row instead of Edit/Delete. */
+  /** Own message past the 5-minute edit/delete window, shows the hint row instead of Edit/Delete. */
   expired: boolean;
 }
 
@@ -67,7 +67,7 @@ export function MessageMenu({
   if (!menu) return null;
 
   // Clamp inside the viewport (menu ~ 240px wide, ~200px tall).
-  // Audit-4 L49: floor the UPPER bound at 8 too — on a viewport
+  // Floor the UPPER bound at 8 too, on a viewport
   // narrower than the menu, innerWidth - 248 goes negative and
   // an un-floored min() pushed the menu off-screen left (width
   // 200 -> x = -48). At 8 the box starts at the left edge and
@@ -138,7 +138,7 @@ export function MessageMenu({
           {copied ? "Copied!" : "Copy"}
         </button>
       )}
-      {/* M14: Message Info (who read it, when) is only for MY OWN
+      {/* Message Info (who read it, when) is only for MY OWN
           messages — WhatsApp shows Info only for your own messages.
           Any member seeing everyone else's exact read times is a
           privacy leak. The onInfo handler below enforces the same gate. */}
@@ -166,7 +166,7 @@ export function MessageMenu({
           <Trash2 className="h-4 w-4" /> Delete
         </button>
       )}
-      {/* Audit-2 M21: the window closed — say so instead of silently
+      {/* The window closed, say so instead of silently
           hiding Edit/Delete. */}
       {menu.mine && menu.expired && (
         <p className="px-3 py-2.5 text-xs text-muted-foreground">

@@ -16,12 +16,12 @@
     /* Linting */
     "skipLibCheck": true,
     "strict": true,
-    // Audit-4 L74: unused locals/params are errors (dead code used
+    // Unused locals/params are errors (dead code used
     // to accumulate silently — the codebase had exactly one unused
     // import when this was enabled).
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    // Audit-4 L74: check the deploy-critical scripts/*.mjs too
+    // Check the deploy-critical scripts/*.mjs too
     // (they were never typechecked — ESLint plain Node rules only).
     // The scripts carry JSDoc annotations so checkJs passes under
     // strict mode. This also checkJs's eslint.config.js (already in

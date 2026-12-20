@@ -6,7 +6,7 @@ import { brokeredPreviewStorage } from "./previewAuthStorage";
 function createSupabaseClient() {
   // Use import.meta.env for client-side (Vite build-time replacement)
   // Fall back to process.env for SSR (server-side rendering).
-  // Audit-3 A8-N26: the process.env fallback is guarded — in the
+  // The process.env fallback is guarded, in the
   // browser `process` is undefined, so a missing VITE_* var used to
   // throw ReferenceError instead of the friendly missing-env error.
   const nodeEnv =

@@ -1,4 +1,4 @@
-// Audit-3 A3-N2: emit the `vercel.json` header set as `routes` with
+// Emit the `vercel.json` header set as `routes` with
 // `headers` in `.vercel/output/config.json`.
 //
 // The documented Vercel deploy path uploads `.vercel/output` via MCP
@@ -11,12 +11,12 @@
 //
 // This post-build step (wired into `npm run build:vercel`) converts
 // `vercel.json` `headers` into config.json routes, preserving the
-// array order (so the `/sw.js` no-cache route stays FIRST, per
-// audit-2 M58) and the preset's own routes untouched after them.
+// array order (so the `/sw.js` no-cache route stays FIRST)
+// and the preset's own routes untouched after them.
 // Routes use `continue: true` so routing falls through to the
 // preset's `filesystem` / `/__server` routes after headers apply.
 //
-// Idempotent (Audit-4 L71): the routes this script emitted on the
+// Idempotent: the routes this script emitted on the
 // previous run are recorded in `.pin-vercel-headers.snapshot.json`
 // (gitignored, project root) as exact { src, headers } pairs. On
 // re-run, ONLY routes exactly matching the snapshot are removed —
@@ -29,17 +29,17 @@
 // delete `.vercel/output` and re-run `build:vercel` (which cleans
 // first, so the normal path never hits this).
 //
-// Routing-survival check (Audit-4 L71): after the rewrite, the
+// Routing-survival check: after the rewrite, the
 // script verifies the preset's `filesystem` handle route and the
 // `/__server` dest route still exist BEFORE writing anything. If
 // either is missing, it fails the build instead of shipping a
 // config that serves nothing.
 //
-// Audit-4 L76: also deletes `.vercel/output/static/_headers`
+// Also deletes `.vercel/output/static/_headers`
 // (Vite copies public/ verbatim; Vercel ignores `_headers`, so it
 // would otherwise ship as a publicly-fetchable /_headers).
 //
-// Audit-4 L78: also asserts the Nitro preset's `/assets/(.*)`
+// Also asserts the Nitro preset's `/assets/(.*)`
 // immutable route still exists in the final config — vercel.json
 // declares no /assets/* rule, so a preset upgrade dropping it
 // would silently lose immutable caching on Vercel.
@@ -51,8 +51,8 @@ import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Audit-6 F-LOW-1: the default root is the PROJECT ROOT (this
-// script's parent dir), not the caller's cwd — the LOW-11 flaw
+// The default root is the PROJECT ROOT (this
+// script's parent dir), not the caller's cwd, the flaw
 // class. An explicit argv root is honored verbatim.
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 if (!existsSync(join(projectRoot, "package.json"))) {
@@ -141,7 +141,7 @@ const headerRoutes = vercelJson.headers.map((entry) => ({
   continue: true,
 }));
 
-// Audit-4 L71: remove ONLY the routes this script emitted on the
+// Remove ONLY the routes this script emitted on the
 // previous run (exact snapshot match — src + headers). A
 // vercel.json header VALUE change (e.g. a CSP edit) still removes
 // the stale emission, because the snapshot records the PREVIOUS
@@ -179,7 +179,7 @@ const presetRoutes = config.routes.filter(
 
 const newRoutes = [...headerRoutes, ...presetRoutes];
 
-// Audit-4 L71: verify routing survives BEFORE writing anything —
+// Verify routing survives BEFORE writing anything,
 // a config without the filesystem handle or the /__server
 // fallback serves nothing.
 if (!newRoutes.some((r) => r.handle === "filesystem")) {
@@ -189,9 +189,9 @@ if (!newRoutes.some((r) => typeof r.dest === "string" && r.dest.includes("__serv
   fatal("routing-survival check failed: no route with a /__server dest in the rewritten config — refusing to write it.");
 }
 
-// Audit-4 L78: the /assets/* immutable rule comes SOLELY from the
+// The /assets/* immutable rule comes SOLELY from the
 // Nitro preset's generated route — vercel.json declares no
-// /assets/* rule (L73 pins vercel.json to exactly [/sw.js,
+// /assets/* rule (pins vercel.json to exactly [/sw.js,
 // /(.*)]). If a preset upgrade drops or weakens that route,
 // Vercel assets lose immutable caching with NOTHING noticing
 // (perf, not security — but a silent regression). Fail the build
@@ -207,7 +207,7 @@ if (assetsCacheControl !== "public, max-age=31536000, immutable") {
   );
 }
 
-// Audit-4 L76: Vercel does NOT consume `_headers` (Cloudflare
+// Vercel does NOT consume `_headers` (Cloudflare
 // Pages-only), but Vite copies public/ verbatim into
 // .vercel/output/static/ — so the file shipped inside the Vercel
 // deploy and was publicly fetchable at /_headers. Content is only

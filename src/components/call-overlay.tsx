@@ -43,7 +43,7 @@ export function useCall(): CallCtx {
   return ctx;
 }
 
-// Audit-7 D2: initials come from the shared letters-only
+// Initials come from the shared letters-only
 // initialsOf (@/lib/initials) — the local copy here took the first
 // CHARACTER of the last word, so "HAMZA (Admin)" rendered "H(".
 
@@ -53,7 +53,7 @@ function fmtElapsed(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-// Audit-4 L18: classify an acceptCall failure for the toast.
+// Classify an acceptCall failure for the toast.
 // Returns null when the toast must be SUPPRESSED — the user's own
 // Decline/End pre-empted the accept (engine.acceptWasCancelled),
 // so its failure is moot: the call already ended deliberately,
@@ -77,7 +77,7 @@ function acceptFailureToast(err: unknown, acceptCancelled: boolean): string | nu
   }
   if (/permission|not allowed|denied/i.test(message))
     return "Could not answer — microphone/camera permission needed.";
-  // Audit-4 L19: "Offer could not be applied" joins the verbatim
+  // "Offer could not be applied" joins the verbatim
   // set — the offer DID arrive but setRemoteDescription rejected
   // it; the toast must carry the true cause.
   if (
@@ -97,7 +97,7 @@ const OVERLAY_CSS = `
 .vt-call-avatar{width:92px;height:92px;border-radius:50%;background:#15803D;color:#fff;display:grid;place-items:center;font-size:34px;font-weight:800;}
 .vt-call-sheet h2{margin:0;font-size:24px;font-weight:800;color:#111827;letter-spacing:-.4px;}
 .vt-call-status{margin-top:6px;font-size:13px;color:#6B7280;font-weight:600;}
-/* Audit-2 C2: persistent banner while the call runs in the degraded
+/* Persistent banner while the call runs in the degraded
    (table-missing, unverified) mode. Amber, high-contrast, impossible
    to miss — a silent fail-open is exactly what C2 forbids. */
 .vt-call-degraded-banner{margin:10px 16px 0;padding:8px 12px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:12px;font-weight:600;line-height:1.4;text-align:center;}
@@ -106,7 +106,7 @@ const OVERLAY_CSS = `
 .vt-call-tool button{width:58px;height:58px;border-radius:50%;border:0;background:#F0FDF4;color:#15803D;font-size:22px;cursor:pointer;transition:transform .15s,background .15s;}
 .vt-call-tool button:active{transform:scale(.94);}
 .vt-call-tool button.on{background:#15803D;color:#fff;}
-/* Audit-3 A5-N7: queued video upgrade — amber, gently pulsing. */
+/* Queued video upgrade, amber, gently pulsing. */
 .vt-call-tool button.pending{background:#FEF3C7;color:#92400E;animation:vt-pending-pulse 1.2s ease-in-out infinite;}
 @keyframes vt-pending-pulse{50%{opacity:.6;}}
 .vt-call-tool span{font-size:11px;font-weight:700;color:#374151;}
@@ -121,7 +121,7 @@ const OVERLAY_CSS = `
 .vt-call-local-video{position:absolute;right:12px;bottom:12px;width:104px;height:140px;object-fit:cover;border-radius:14px;border:2px solid #fff;background:#111827;}
 .vt-screen-off{position:fixed;inset:0;z-index:400;background:#000;display:grid;place-items:end center;padding-bottom:calc(48px + env(safe-area-inset-bottom));touch-action:none;}
 .vt-screen-off-hint{font-size:13px;color:#fff;font-weight:600;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:10px 18px;}
-/* Audit-3 A6-N1: moved here from MOBILE_CSS (M82) — the sheet is
+/* Moved here from MOBILE_CSS, the sheet is
    hardcoded light, so a plain invert converts it (no new dark design:
    convert the light one). OVERLAY_CSS is mounted by CallProvider in
    the _app layout above every page, while MOBILE_CSS only mounts
@@ -154,7 +154,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const reportEvent = useServerFn(reportCallEvent);
   const fetchStatus = useServerFn(getCallStatus);
   const engineRef = useRef<CallEngine | null>(null);
-  // Audit-3 A5-N2: provider-level in-flight guard for startCall (see below).
+  // Provider-level in-flight guard for startCall (see below).
   const startCallInFlightRef = useRef(false);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -174,7 +174,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       // message per finished call (missed / attended + duration). The callee
       // side skips, so one call yields exactly one entry. Best-effort.
       onCallFinished: (info) => {
-        // M43: the calls row is already inserted (engine finish() awaits
+        // The calls row is already inserted (engine finish() awaits
         // recordCallRow before this callback), so invalidate for BOTH
         // directions — an incoming finished/missed call must appear in
         // Calls history without a remount.
@@ -198,14 +198,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
           }
         })();
       },
-      // Audit-2 C2: an invite dropped because verification itself
+      // An invite dropped because verification itself
       // failed (network/server down after one retry) must be
       // user-visible — otherwise the caller hears endless ringing
       // while the callee never rang.
       onUnverifiedInvite: () => {
         toast.error("Couldn't verify caller — blocked an unverified call.");
       },
-      // Audit-2 M34: a video toggle whose re-offer failed twice
+      // A video toggle whose re-offer failed twice
       // (after one retry) must surface — the UI must not claim
       // video is on when the peer never got it.
       onVideoToggleFailed: (direction) => {
@@ -215,7 +215,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             : "Couldn't turn off video for the other person — they may still see your last frame. Tap the video button to retry.",
         );
       },
-      // Audit-4 L21: partial TURN used to warn to console only —
+      // Partial TURN used to warn to console only,
       // the user got a silent call failure behind symmetric /
       // restrictive NAT. Surface it as a toast the first time a
       // call needs the relay (engine fires once per session).
@@ -224,15 +224,15 @@ export function CallProvider({ children }: { children: ReactNode }) {
           `Calls may fail on some networks — the call relay (TURN) is only partially configured (missing: ${missing.join(", ")}).`,
         );
       },
-      // C4: server-side signal verification. The Realtime channel is
+      // Server-side signal verification. The Realtime channel is
       // public, so `signal.from` is spoofable — the engine verifies
       // invite / accept / decline / end signals against the call_invites
       // row (server-side truth) instead of trusting the signal.
       verify: {
         verifyInvite: async (callId, from, type) => {
           const { invite, tableMissing } = await fetchInvite({ data: { callId } });
-          // Table doesn't exist yet -> fail open (pre-C4 behaviour).
-          // Audit-2 C1: pass the per-call HMAC secret through (null in
+          // Table doesn't exist yet -> fail open (older behaviour).
+          // Pass the per-call HMAC secret through (null in
           // degraded mode) so the engine can MAC-verify payload signals.
           if (tableMissing)
             return { ok: true, fromName: null, secret: null, tableMissing: true };
@@ -252,7 +252,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           const { status, callerId, calleeId, tableMissing } = await fetchStatus({
             data: { callId },
           });
-          // Audit-2 C2: tableMissing is passed through (not collapsed
+          // TableMissing is passed through (not collapsed
           // into a bare boolean) so the engine can tell "no table"
           // (fail open, degraded + banner) apart from "no" (drop).
           if (tableMissing) return { ok: true, tableMissing: true };
@@ -265,7 +265,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         },
         reportCallEvent: async (callId, event) => {
           try {
-            // Audit-2 H17: return the server result — acceptCall needs
+            // Return the server result, acceptCall needs
             // to know whether the accept actually landed (terminal).
             return await reportEvent({ data: { callId, event } });
           } catch {
@@ -281,7 +281,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     engineRef.current = engine;
     const off = engine.subscribe(setCall);
     engine.start();
-    // Audit-2 M37: tab close / navigation must hang up — without
+    // Tab close / navigation must hang up, without
     // this the peer hangs until the ring timeout / ICE detection.
     // pagehide covers mobile browsers that never fire beforeunload.
     // persisted (bfcache) skips the hangup: the page is frozen, not
@@ -317,7 +317,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           try {
             await engine.acceptCall();
           } catch (err) {
-            // Audit-4 L18: classify — never a blanket permission
+            // Classify, never a blanket permission
             // toast; suppressed entirely when the user's own
             // Decline/End pre-empted the accept.
             const msg = acceptFailureToast(err, engine.acceptWasCancelled);
@@ -328,16 +328,16 @@ export function CallProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
-      // Audit-4 L17: "ended" counts as idle here too (same 600 ms
+      // "ended" counts as idle here too (same 600 ms
       // flash rule as recoverPendingCall above and the engine's
-      // invite path, A5-N5). Pick/Reject within 600 ms of a
+      // invite path). Pick/Reject within 600 ms of a
       // previous call ending used to busy-decline the NEW invite +
       // toast "Already in a call.", even though the user was
       // actually free — the fall-through below fetches the invite
       // and rings it via ringFromInvite (which itself accepts
       // "ended").
       if (snap.status !== "idle" && snap.status !== "ended") {
-        // Audit-2 M36: busy-decline instead of a bare toast — the new
+        // Busy-decline instead of a bare toast, the new
         // caller must hear "declined" in ~2s, not ring 30s to "missed".
         // A different callId only (the same-call ringing case returned
         // above); Pick-while-busy declines too — two calls can't be
@@ -370,7 +370,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   // Pick / Reject tapped in the push notification while a tab is alive: the
   // service worker forwards the tap here via postMessage.
-  // M21: recoverPendingCall is shared by the mount effect AND the SW
+  // RecoverPendingCall is shared by the mount effect AND the SW
   // plain-tap recover message (a live tab that missed the invite needs
   // the same re-check without a reload). mountedRef guards the
   // post-fetch race on unmount.
@@ -381,33 +381,33 @@ export function CallProvider({ children }: { children: ReactNode }) {
       mountedRef.current = false;
     };
   }, []);
-  // Audit-3 A5-N14: set while a notification action (Pick/Reject from
+  // Set while a notification action (Pick/Reject from
   // a push, or the ?call= URL) is being handled. Mount recovery must
   // not ring a DIFFERENT pending invite in that window — the
   // notification handler would then busy-decline the very call the
   // user tapped Pick for. Set synchronously at the call sites
   // (before any await), cleared when the handler settles.
   const notificationActionRef = useRef<string | null>(null);
-  // Audit-3 A5-N15: set when recovery actually rings an invite — the
+  // Set when recovery actually rings an invite, the
   // re-run effect below re-checks for a second pending invite after
   // that recovered call ends.
   const recoveredCallRef = useRef(false);
   const recoverPendingCall = useCallback(async () => {
     try {
-      // Audit-3 A5-N14: a notification action is in flight — its
+      // A notification action is in flight, its
       // handler owns the ringing; recovery stays out of the way.
       if (notificationActionRef.current) return;
       const { invites } = await fetchPendingInvites();
       if (!mountedRef.current || invites.length === 0) return;
       const engine = engineRef.current;
-      // Audit-3 A5-N14/N15: "ended" counts as idle here too (same
-      // 600 ms flash rule as the engine's invite path, A5-N5) — the
+      // "ended" counts as idle here too (same
+      // 600 ms flash rule as the engine's invite path), the
       // ?call= handler's finally re-run lands in this window when the
       // tapped call was declined, and a second pending invite must
       // still surface instead of waiting for a re-run that never comes.
       if (!engine || (engine.snapshot.status !== "idle" && engine.snapshot.status !== "ended")) return;
       await engine.ringFromInvite(invites[0], null);
-      // Audit-3 A5-N15: this invite rang via recovery — after it
+      // This invite rang via recovery, after it
       // ends, re-run recovery for a second pending invite.
       recoveredCallRef.current = true;
     } catch {
@@ -419,7 +419,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const onMessage = (e: MessageEvent) => {
       const d = e.data as { type?: string; action?: string; callId?: string } | null;
       if (!d) return;
-      // Audit-2 M57: ack the SW's postMessage — without this, a tap
+      // Ack the SW's postMessage, without this, a tap
       // on a still-loading tab is lost (no listener yet, no error).
       // The SW waits ~1.5s for the ack, then navigates the tab to
       // the ?call= URL as a fallback. Ack = "listener mounted", not
@@ -433,7 +433,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       }
       if (d.type === "vibetalk-call-action") {
         if ((d.action === "accept" || d.action === "decline") && typeof d.callId === "string" && d.callId) {
-          // Audit-3 A5-N14: mark the action in flight so a concurrent
+          // Mark the action in flight so a concurrent
           // recovery run can't ring a different invite first (the
           // handler would then busy-decline this tapped call). The
           // re-run covers the hole the skip opens: if this action
@@ -447,7 +447,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
-      // M21: plain-tap on the notification while a live tab exists —
+      // Plain-tap on the notification while a live tab exists,
       // re-check pending invites (the tab may have missed the Realtime
       // invite and never started ringing).
       if (d.type === "vibetalk-call-recover") {
@@ -471,7 +471,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const action = params.get("call");
     const callId = params.get("callId");
     if (action === "accept" || action === "decline") {
-      // Audit-2 L6: ALWAYS clean the params — even without a callId —
+      // ALWAYS clean the params, even without a callId,
       // so a stale ?call=accept URL (landed here directly, or forwarded
       // before the landing fix) never dangles on /rooms.
       try {
@@ -485,7 +485,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         // URL cleanup is cosmetic; the action still runs.
       }
       if (callId) {
-        // Audit-3 A5-N14: same guard as the SW path above — the
+        // Same guard as the SW path above, the
         // ?call= effect runs before the mount-recovery effect, so
         // setting this synchronously here makes recovery skip while
         // the tapped call is being handled.
@@ -508,7 +508,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     void recoverPendingCall();
   }, [user, recoverPendingCall]);
 
-  // Audit-3 A5-N15: after a recovered call ends, re-run recovery — a
+  // After a recovered call ends, re-run recovery, a
   // second simultaneous pending invite must surface too (first rings;
   // second rings after the first ends). The flag is set only by
   // recoverPendingCall, so ordinary calls never trigger a re-run.
@@ -573,7 +573,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     ) {
       try {
         await engine.setVideoEnabled(true);
-        // M25: if the call isn't connected yet, the upgrade is queued
+        // If the call isn't connected yet, the upgrade is queued
         // until in-call — say so, or the tap looks dead.
         if (snap.status === "calling" || snap.status === "ringing") {
           toast.info("Video will turn on once the call connects.");
@@ -583,23 +583,23 @@ export function CallProvider({ children }: { children: ReactNode }) {
       }
       return;
     }
-    // Audit-3 A5-N2: provider-level in-flight guard — a rapid double-tap
+    // Provider-level in-flight guard, a rapid double-tap
     // used to fire two startCall invocations: both wrote invite rows,
     // the second threw "Already in a call." and its row leaked as a
-    // ringing orphan (audit-2 L48's toast was the visible symptom).
+    // ringing orphan (toast was the visible symptom).
     // The second invocation now returns silently before writing a row.
     if (startCallInFlightRef.current) return;
     startCallInFlightRef.current = true;
     // Hoisted so the catch can clean up the invite row this attempt wrote.
     let callId: string | null = null;
     try {
-      // C4: write the invite row BEFORE the Realtime invite signal goes
+      // Write the invite row BEFORE the Realtime invite signal goes
       // out, so the callee's server-side verification finds it. The callId
       // is minted here (not inside the engine) for exactly this reason.
       callId = newCallId();
-      // Audit-2 C1: createCallInvite returns the per-call HMAC secret;
+      // CreateCallInvite returns the per-call HMAC secret;
       // the engine needs it before the offer goes out.
-      // Audit-4 H1: the old code swallowed EVERY createCallInvite
+      // The old code swallowed EVERY createCallInvite
       // failure (a throw AND an ok:false) and started the engine
       // anyway: the callee's verifyInvite finds no usable row, drops
       // the invite, and the caller hears 30s of ringback for a call
@@ -609,7 +609,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       // below, which reports "ended" (cleaning up a row this attempt
       // may have written) and toasts the reason. Only
       // tableMissing === true keeps the degraded path (pre-SQL
-      // compat: the callee fails open on a missing table, audit-2 C2).
+      // compat: the callee fails open on a missing table).
       const res = await createInvite({ data: { peerId, callId, type } });
       if (!res.ok && !res.tableMissing) {
         throw new Error("Could not start the call — please try again.");
@@ -617,7 +617,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const secret: string | null = res.secret ?? null;
       const degraded = res.tableMissing ?? false;
       await engine.startCall(peerId, peerName, type, callId, { secret, degraded });
-      // Audit-3 A5-N3: the engine may have returned early — End tapped
+      // The engine may have returned early, End tapped
       // while the permission prompt was open unwinds the start without
       // resurrecting the call. Do NOT notify the callee for a call that
       // already ended (phantom push for a dead callId), or for a
@@ -643,7 +643,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         console.warn("[call] notifyIncomingCall failed", err);
       });
     } catch (err) {
-      // Audit-3 A5-N2: the engine's own catch reports "ended" only for
+      // The engine's own catch reports "ended" only for
       // a callId the engine actually started; the "Already in a call."
       // guard throw happens before the engine ever learns this callId,
       // so nobody cleaned up the row this attempt wrote. Best-effort
@@ -668,7 +668,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     try {
       await engine?.acceptCall();
     } catch (err) {
-      // Audit-4 L18: classify — see handleNotificationAction.
+      // Classify, see handleNotificationAction.
       const msg = acceptFailureToast(err, engine?.acceptWasCancelled ?? false);
       if (msg) toast.error(msg);
     }
@@ -690,7 +690,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const toggleVideo = useCallback(async () => {
     const engine = engineRef.current;
     if (!engine) return;
-    // Audit-3 A5-N7: a queued video upgrade is cancellable — tapping
+    // A queued video upgrade is cancellable, tapping
     // Video again cancels the queue instead of re-queueing it.
     if (engine.snapshot.videoUpgradeQueued) {
       await engine.setVideoEnabled(false);
@@ -701,7 +701,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const status = engine.snapshot.status;
     try {
       await engine.setVideoEnabled(!wasOn);
-      // M25: a video-on tap before connect queues the upgrade until
+      // A video-on tap before connect queues the upgrade until
       // in-call — say so, or the tap looks dead.
       if (!wasOn && (status === "calling" || status === "ringing")) {
         toast.info("Video will turn on once the call connects.");
@@ -738,7 +738,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   // expose a ProximitySensor (Chromium with the sensor flag), it toggles
   // the overlay automatically on near/far.
   const [screenOff, setScreenOff] = useState(false);
-  // Audit-2 H19: wake must not depend on dblclick alone (unreliable /
+  // Wake must not depend on dblclick alone (unreliable /
   // never fires for double-tap on iOS Safari / many Android WebViews)
   // — the old overlay trapped the user on a black screen with an
   // invisible hint and no other way out (End-call included). Wake on:
@@ -826,7 +826,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           role="button"
           aria-label="Double-tap or hold to turn the screen back on"
         >
-          {/* Audit-2 H19: the old hint was #222 on #000 (~1.3:1,
+          {/* The old hint was #222 on #000 (~1.3:1,
               effectively invisible). White on the translucent pill is
               ~15:1 — readable, and the pill is the visible wake target. */}
           <span className="vt-screen-off-hint">Double-tap or hold to wake</span>
@@ -876,7 +876,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                   className="vt-call-decline"
                   onClick={() => void declineCall()}
                   aria-label="Decline call"
-                  // Audit-2 M35: Decline stays enabled while an accept
+                  // Decline stays enabled while an accept
                   // is in flight — it PRE-EMPTS the accept (the accept
                   // unwinds instead of landing after the user declined).
                   // Disabled only while a decline itself is running.
@@ -908,7 +908,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                   </button>
                   <span>{call.isMuted ? "Unmute" : "Mute"}</span>
                 </div>
-                {/* M27: no Speaker button on purpose — the web has no
+                {/* No Speaker button on purpose, the web has no
                     earpiece↔speaker API, and setSinkId("default") vs
                     setSinkId("") is a no-op, so the old toggle changed
                     state but routed no audio. Real speaker switching
@@ -916,7 +916,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                 <div className="vt-call-tool">
                   <button
                     type="button"
-                    // Audit-3 A5-N7: a queued upgrade shows a pending
+                    // A queued upgrade shows a pending
                     // state (tappable to cancel), not a plain OFF.
                     className={call.isVideoOn ? "on" : call.videoUpgradeQueued ? "pending" : ""}
                     onClick={() => void toggleVideo()}
@@ -946,7 +946,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                 className="vt-call-end"
                 onClick={() => void endCall()}
                 aria-label="End call"
-                // Audit-2 M35: busy state instead of a silently
+                // Busy state instead of a silently
                 // dropped second tap.
                 disabled={call.actionPending === "end"}
               >

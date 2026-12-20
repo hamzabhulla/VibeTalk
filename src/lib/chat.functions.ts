@@ -25,7 +25,7 @@ export const listRooms = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Audit-3 A8-N30: bounded cursor pages (the old query returned
+    // Bounded cursor pages (the old query returned
     // EVERY non-DM room). Default 200 by last_activity_at desc —
     // the chat list shows the most recent rooms first. `cursor` is
     // opaque `<last_activity_at>|<id>` from the previous page's
@@ -36,7 +36,7 @@ export const listRooms = createServerFn({ method: "GET" })
     let cursorKey: { t: string; id: string } | null = null;
     if (data?.cursor) {
       const [t, id] = data.cursor.split("|");
-      // Audit-5 B1-INFO: the cursor timestamp is server-issued (a DB
+      // The cursor timestamp is server-issued (a DB
       // ISO timestamptz), so validate it as one — Date.parse also
       // accepted comma dates ("March 1, 2024") whose comma injected
       // extra fragments into the PostgREST .or() string.
@@ -92,7 +92,7 @@ export const listRooms = createServerFn({ method: "GET" })
       .from("room_members")
       .select("room_id")
       .eq("user_id", userId);
-    // Audit-6 B-L4: a failed memberships query used to degrade
+    // A failed memberships query used to degrade
     // silently — memberSet came back empty and every private room
     // vanished from the list with no signal. Fail loudly instead.
     if (membershipsError) throw dbErr(membershipsError, "Could not load your chats — please try again.");
@@ -124,12 +124,12 @@ export const listDms = createServerFn({ method: "GET" })
       .from("room_members")
       .select("room_id")
       .eq("user_id", userId);
-    // Audit-6 B-L4: same silent-degradation as listRooms — a failed
+    // Same silent-degradation as listRooms, a failed
     // memberships query returned an empty DM list. Fail loudly.
     if (membershipsError) throw dbErr(membershipsError, "Could not load your messages — please try again.");
     const ids = (memberships ?? []).map((m) => m.room_id);
     if (ids.length === 0) return [];
-    // Audit-2 L36: select is_e2ee — the client DM rows used to
+    // Select is_e2ee, the client DM rows used to
     // hardcode isE2EE: false, so an E2EE DM could never show its 🔒.
     // Best-effort like listRooms: if the column doesn't exist yet
     // (pre-SQL), fall back to selecting without it.
@@ -148,13 +148,13 @@ export const listDms = createServerFn({ method: "GET" })
           .in("id", ids)
           .eq("is_dm", true)
           .order("last_activity_at", { ascending: false });
-        // Audit-7 B3: the fallback's own error was unchecked — a
+        // The fallback's own error was unchecked, a
         // failed fallback silently emptied the DM list too.
         if (fallback.error) throw dbErr(fallback.error, "Could not load your messages — please try again.");
         rooms = (fallback.data ?? []).map((r) => ({ ...r, is_e2ee: false })) as typeof rooms;
       } else {
-        // Audit-7 B3: a NON-is_e2ee rooms error used to fall through
-        // (rooms stayed null) and return an empty DM list — the B-L4
+        // A NON-is_e2ee rooms error used to fall through
+        // (rooms stayed null) and return an empty DM list, the
         // silent-degradation pattern, one query later than that fix
         // reached. Fail loudly like the memberships query above.
         throw dbErr(attempt.error, "Could not load your messages — please try again.");
@@ -169,11 +169,11 @@ export const listDms = createServerFn({ method: "GET" })
         rooms.map((r) => r.id),
       )
       .neq("user_id", userId);
-    // Audit-7 B3: an error here used to null EVERY partner (the DM
+    // An error here used to null EVERY partner (the DM
     // list rendered rows with no partner). Fail loudly.
     if (othersError) throw dbErr(othersError, "Could not load your messages — please try again.");
     const otherIds = Array.from(new Set((others ?? []).map((o) => o.user_id)));
-    // H5: partner profiles go through the privacy filter (a partner who
+    // Partner profiles go through the privacy filter (a partner who
     // marked their name/avatar private shows as "Someone" / no avatar).
     const pmap = await fetchPublicProfiles(supabase, otherIds, userId, "view");
     return rooms.map((r) => {
@@ -183,7 +183,7 @@ export const listDms = createServerFn({ method: "GET" })
   });
 
 /** Latest message preview per room (one RPC call; RLS enforced by the caller).
- * Audit-4 H2: the .max(100) cap is a PER-CALL guard — callers must
+ * The .max(100) cap is a PER-CALL guard, callers must
  * chunk via fetchAllThreadPreviews (src/lib/thread-previews.ts). Do
  * NOT raise the cap to "fix" a caller: an unbounded RPC argument
  * list is what the cap exists to prevent. */
@@ -220,12 +220,12 @@ export const listUsers = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Audit-3 A4-N24: server-side search + range pagination. The old
+    // Server-side search + range pagination. The old
     // hard .limit(100) hid everyone past the first 100 from People
     // and the Add-member picker (which then filtered client-side).
     // The whole input object is optional — bare listUsers() still
     // returns the first 100, as before.
-    // Audit-3 A8-N30 (documented, per the audit's own alternative):
+    // Deliberate choice:
     // listUsers keeps OFFSET pagination with a 100-row default cap
     // (max 100/page) instead of a cursor — the People list shows
     // the first 100 by name and server-side `search` narrows
@@ -237,12 +237,12 @@ export const listUsers = createServerFn({ method: "GET" })
     // Discovery respects profile visibility: private profiles are hidden.
     // Best-effort until vibetalk-e2ee-visibility.sql adds is_public — if
     // the column doesn't exist yet, fall back to listing everyone.
-    // H5: the returned rows then go through the privacy filter (a public
+    // The returned rows then go through the privacy filter (a public
     // profile with a private name/avatar shows as "Someone" / no avatar).
     let ids: string[] = [];
-    // Audit-2 C3: discovery reads the privacy-filtered view — the
+    // Discovery reads the privacy-filtered view, the
     // profiles table itself is own-row-only now, so a table read here
-    // would return nobody. Pre-§C3 (view missing) fall back to the
+    // would return nobody. Older (view missing) fall back to the
     // table reads below.
     let viewQuery = supabase
       .from("profiles_public")
@@ -273,7 +273,7 @@ export const listUsers = createServerFn({ method: "GET" })
       if (!error) {
         ids = (data ?? []).map((r) => r.id);
       } else {
-        // Audit-2 H35: the unfiltered fallback runs ONLY on 42703
+        // The unfiltered fallback runs ONLY on 42703
         // (is_public column missing — pre-SQL world, no privacy
         // setting exists to honor). ANY other error (transient RLS /
         // timeout / …) must NOT drop the visibility filter and list
@@ -302,7 +302,7 @@ export const getOrCreateDm = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ otherUserId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Audit-6 B-I1: function-level self-check — a DM with yourself
+    // Function-level self-check, a DM with yourself
     // was rejected only implicitly by the get_or_create_dm RPC body
     // (unverifiable from code); the call path rejects self-calls in
     // code (assertCanCall), and now the DM path does too. No client
@@ -311,13 +311,13 @@ export const getOrCreateDm = createServerFn({ method: "POST" })
     if (data.otherUserId === userId) {
       throw new Error("You can't start a conversation with yourself.");
     }
-    // Audit-3 A4-N5: per-user DM-creation throttle (unbounded
+    // Per-user DM-creation throttle (unbounded
     // getOrCreateDm let one account mint DM rooms across many
-    // targets). Generous for humans; fail CLOSED (audit-4 H7) —
-    // if the §H4 check_rate_limit RPC is missing the fn throws
+    // targets). Generous for humans; fail CLOSED,
+    // if the check_rate_limit RPC is missing the fn throws
     // instead of letting creation through.
     await checkRateLimitKey(`create-dm:${context.userId}`, 20, 60);
-    // Private-profile + existing-DM logic lives in the RPC itself (H9):
+    // Private-profile + existing-DM logic lives in the RPC itself:
     // the RPC enforces "private profiles accept no new DMs" under its
     // advisory lock, so a direct supabase.rpc() call cannot bypass it.
     // Existing DMs keep working (the RPC returns them before the check).
@@ -343,10 +343,10 @@ export const createRoom = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Audit-3 A4-N5: per-user room-creation throttle (unbounded
+    // Per-user room-creation throttle (unbounded
     // createRoom let one account mint unlimited rooms).
     await checkRateLimitKey(`create-room:${userId}`, 10, 60);
-    // M105: room + creator membership in ONE RPC transaction — the old
+    // Room + creator membership in ONE RPC transaction, the old
     // two-insert path left an orphan room when the member insert failed.
     const { data: roomId, error: rpcError } = await supabase.rpc(
       "create_room_with_creator",
@@ -405,7 +405,7 @@ export const createRoom = createServerFn({ method: "POST" })
       .insert({ room_id: room.id, user_id: userId });
     if (memberError) {
       // Compensating delete: don't leave an orphan room behind.
-      // Audit-2 M69: the old code warned and moved on when the
+      // The old code warned and moved on when the
       // rollback delete failed, leaving a memberless orphan room
       // (a private one is invisible to everyone and never cleaned).
       // Now: delete via supabaseAdmin (the room is empty — no
@@ -454,15 +454,15 @@ export const joinRoom = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ roomId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Audit-3 A4-N5: per-user join throttle (unbounded joinRoom let
+    // Per-user join throttle (unbounded joinRoom let
     // one account hammer joins across rooms).
     await checkRateLimitKey(`join-room:${userId}`, 30, 60);
-    // Audit-3 A4-N25: atomic join — the privacy check and the insert
+    // Atomic join, the privacy check and the insert
     // happen in ONE statement inside the RPC, so a room flipped to
     // private between a read and an insert is no longer joinable.
     // A missing function (pre-SQL) falls back to the old
-    // check-then-insert path (H16 pattern) — the race stays open
-    // until the audit3 SQL has run.
+    // check-then-insert path, the race stays open
+    // until the SQL has run.
     const { error: rpcError } = await supabase.rpc("join_public_room", {
       _room_id: data.roomId,
     });
@@ -498,7 +498,7 @@ export const joinRoom = createServerFn({ method: "POST" })
 const messageType = z.enum(["text", "image", "video", "audio", "file"]);
 
 /**
- * Audit-3 A4-N6: bind an E2E1: envelope's wrapped-key set to the
+ * Bind an E2E1: envelope's wrapped-key set to the
  * room's CURRENT membership. The client wraps for the memberKeys
  * snapshot it fetched moments earlier; a member removed in between
  * still holds a wrapped key and could decrypt a message sent after
@@ -508,7 +508,7 @@ const messageType = z.enum(["text", "image", "video", "audio", "file"]);
  * won't decrypt for them ("Sent before you joined"), same as today;
  * failing the send on that would turn a cosmetic gap into a broken
  * send. Residual: a removal landing between this check and the
- * insert/update (milliseconds) still slips through — the audit's
+ * insert/update (milliseconds) still slips through, the earlier
  * live test (remove, then send) is closed; fully closing the window
  * needs a DB trigger / serializable txn. A full 1000-row page means
  * the member set may be truncated — skip rather than falsely reject
@@ -529,7 +529,7 @@ function assertEnvelopeRecipientsAreMembers(memberUserIds: string[], body: strin
   }
 }
 
-// Audit-4 L12: allowlist lives in @/lib/attachment-mimes.ts —
+// Allowlist lives in @/lib/attachment-mimes.ts,
 // shared with the client upload gate (upload.ts). Edit only there.
 
 export const sendMessage = createServerFn({ method: "POST" })
@@ -538,7 +538,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     z
       .object({
         roomId: z.string().uuid(),
-        // M106: shared cap with the client's pre-send envelope check
+        // Shared cap with the client's pre-send envelope check
         // (message-limits.ts) — the two must never drift apart.
         // Encrypted bodies carry ciphertext + per-recipient wrapped
         // keys on top of the 4000-char plaintext limit.
@@ -548,7 +548,7 @@ export const sendMessage = createServerFn({ method: "POST" })
           .max(MESSAGE_BODY_MAX_LENGTH, "This message is too long — shorten it and try again.")
           .optional(),
         type: messageType.default("text"),
-        // Audit-3 A4-N4: client-side idempotency key — one per LOGICAL
+        // Client-side idempotency key, one per LOGICAL
         // message (outbox entry id, or a fresh UUID per composer
         // send). The same key is reused by the retry path, so a lost
         // response after a successful insert dedupes instead of
@@ -575,12 +575,10 @@ export const sendMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // NO send rate limit — owner decision 2026-10-20 (audit-6
-    // B-M1 disposition): "Msg per rate limit nahi lagani." A
-    // messaging app must not throttle its core action; the former
-    // per-room 60/min cap (audit-3 A4-N5) is removed entirely.
-    // Abuse control rests on membership + RLS + GoTrue throttles.
-    // Membership check (H6): only room members may post. Without it,
+    // No send rate limit on purpose: a messaging app must not
+    // throttle its core action. Abuse control rests on membership,
+    // RLS and GoTrue throttles instead.
+    // Membership check: only room members may post. Without it,
     // any authenticated user could post to any public room without
     // joining — the RLS insert policy's WITH CHECK (can_view_room) is
     // true for every public room. Siblings (toggleReaction, postCallMessage,
@@ -604,11 +602,11 @@ export const sendMessage = createServerFn({ method: "POST" })
       .select("is_e2ee")
       .eq("id", data.roomId)
       .maybeSingle();
-    // Audit-2 M68: a room-read error used to be treated as "room not
+    // A room-read error used to be treated as "room not
     // found" -> roomIsE2EE = false -> plaintext stored in an E2EE
     // room (fail open). Fail CLOSED on every error EXCEPT 42703: a
     // missing is_e2ee column (pre-SQL) cannot mark any room E2EE,
-    // so it is the one safe case (the H16 missing-column tolerance).
+    // so it is the one safe case (the missing-column tolerance).
     // A missing ROW with no error (room deleted mid-flight / RLS
     // inconsistency) also fails closed — the E2EE status cannot be
     // established, so the send must not proceed.
@@ -619,35 +617,35 @@ export const sendMessage = createServerFn({ method: "POST" })
       if (data.attachmentPath) {
         throw new Error("Attachments aren't encrypted yet in encrypted rooms.");
       }
-      // H10: require the E2E1: envelope for ALL message types, not just
+      // Require the E2E1: envelope for ALL message types, not just
       // "text". A non-text type (image/video/audio/file) with a plaintext
       // body and no attachment slipped past the old gate (which only
       // checked type === "text") and stored plaintext in an E2EE room.
-      // The C1 RLS policy also requires E2E1: for every type; this gate
+      // The RLS policy also requires E2E1: for every type; this gate
       // rejects with a clear error before the cryptic RLS error.
       if (!(data.body ?? "").startsWith("E2E1:")) {
         throw new Error("This room is end-to-end encrypted — send encrypted text only.");
       }
-      // Audit-2 H31: prefix alone is not proof — validate the envelope
+      // Prefix alone is not proof, validate the envelope
       // SHAPE (parseable JSON, valid P-256 sender key, well-formed
       // wrapped keys, sender's own entry present). Garbage E2E1: blobs
       // used to poison rooms (every client failed decrypting them).
       if (!validateE2EEnvelope(data.body, userId)) {
         throw new Error("This room is end-to-end encrypted — the message is not a valid encrypted envelope.");
       }
-      // Audit-5 B3-HIGH: the WRITE path accepts v2 envelopes ONLY.
+      // The WRITE path accepts v2 envelopes ONLY.
       // A v1 envelope (no `v`, or v: 1) has NO AAD, so its `r` stamp
-      // is plain JSON anyone can forge — the M4 room check below
+      // is plain JSON anyone can forge, the room check below
       // would pass a hand-stamped v1 while decryptBody's legacy path
-      // opens it in ANY room (cross-room replay + re-posted pre-H31
+      // opens it in ANY room (cross-room replay + re-posted older
       // history, attributed to the re-poster). encryptForRoom has
-      // stamped v: 2 since H31, so no legitimate client mints v1;
-      // v1 stays READABLE via decryptBody's legacy path so pre-H31
+      // stamped v: 2 since, so no legitimate client mints v1;
+      // v1 stays READABLE via decryptBody's legacy path so older
       // history still opens.
       if (getE2EEnvelopeVersion(data.body) !== 2) {
         throw new Error("This encrypted message uses an outdated format that can't be posted — please reload the app and try again.");
       }
-      // Audit-4 M4: the envelope carries the room it was encrypted
+      // The envelope carries the room it was encrypted
       // for (WireEnvelope.r). A verbatim replay from another room
       // passes the shape + recipient checks but can never decrypt
       // there (the AAD binds the ciphertext to the original room) —
@@ -658,7 +656,7 @@ export const sendMessage = createServerFn({ method: "POST" })
       if (envRoom !== data.roomId) {
         throw new Error("This encrypted message was created for a different conversation — it can't be posted here.");
       }
-      // Audit-3 A4-N6: the envelope must not wrap for non-members
+      // The envelope must not wrap for non-members
       // (member removed after the sender's key fetch).
       const { data: e2eeMembers, error: e2eeMemberError } = await supabase
         .from("room_members")
@@ -670,7 +668,7 @@ export const sendMessage = createServerFn({ method: "POST" })
         data.body ?? "",
       );
     } else if ((data.body ?? "").startsWith("E2E1:")) {
-      // Audit-3 A4-N32: a fake E2E1: body in a non-E2EE room would
+      // A fake E2E1: body in a non-E2EE room would
       // render as "🔒 Encrypted message" in previews without ever
       // being encrypted. The prefix is reserved for real envelopes.
       throw new Error("Messages can't start with \"E2E1:\" — that prefix is reserved for encrypted messages.");
@@ -680,7 +678,7 @@ export const sendMessage = createServerFn({ method: "POST" })
       if (!data.attachmentPath.startsWith(expectedPrefix)) {
         throw new Error("This attachment does not belong to you or this conversation.");
       }
-      // Audit-7 B2: the prefix check pins segments 0/1, but a path
+      // The prefix check pins segments 0/1, but a path
       // like "<uid>/<room>/../../x" was stored verbatim. The ".."
       // segments are inert inside a storage key today, yet the
       // stored string is later used for signed URLs and deletes,
@@ -691,7 +689,7 @@ export const sendMessage = createServerFn({ method: "POST" })
       if (data.attachmentPath.split("/").includes("..")) {
         throw new Error("This attachment does not belong to you or this conversation.");
       }
-      // Audit-3 A4-N11: one attachment file must not be attached to
+      // One attachment file must not be attached to
       // many messages — deleting one message would delete the shared
       // file and break the others. The client always uploads a fresh
       // path per send, so a re-used path is a direct-call anomaly.
@@ -700,7 +698,7 @@ export const sendMessage = createServerFn({ method: "POST" })
         .select("id")
         .eq("attachment_url", data.attachmentPath)
         .maybeSingle();
-      // Audit-7 B1: the error half used to be discarded — with 2+
+      // The error half used to be discarded, with 2+
       // existing references, maybeSingle resolves PGRST116 with
       // data: null, so the gate read "unused" and every duplicate
       // made it bind even less. PGRST116 ("more than one row") IS
@@ -718,7 +716,7 @@ export const sendMessage = createServerFn({ method: "POST" })
       if (existingRef) {
         throw new Error("This attachment is already used by another message.");
       }
-      // M6: authoritative size from the storage Info endpoint — NEVER
+      // Authoritative size from the storage Info endpoint, NEVER
       // fall back to the caller-supplied attachmentMeta.size for a
       // security check. The old code used list() and fell back to the
       // caller's claimed size when list() returned no metadata.size,
@@ -736,10 +734,10 @@ export const sendMessage = createServerFn({ method: "POST" })
         throw new Error("The upload could not be verified. Please upload it again.");
       }
       if (actualSize > 1024 * 1024 * 1024) {
-        // Audit-3 A8-N17: storage deletes go through the admin
+        // Storage deletes go through the admin
         // client (the client-side DELETE policy is dropped) — the
         // file is verified oversize and unreferenced here.
-        // Audit-4 L65: CHECK the remove result — the old code
+        // CHECK the remove result, the old code
         // discarded it, so a failed remove left the >1GB file
         // orphaned (quota leak, invisible, no retry). The send is
         // rejected either way; the warn names the path so a later
@@ -759,8 +757,8 @@ export const sendMessage = createServerFn({ method: "POST" })
       if (data.attachmentMeta?.size !== undefined && actualSize !== data.attachmentMeta.size) {
         throw new Error("The uploaded file size did not match. Please upload it again.");
       }
-      // H11: validate the MIME + that type matches its family.
-      // Audit-3 A4-N10: an empty/absent claimed MIME used to skip the
+      // Validate the MIME + that type matches its family.
+      // An empty/absent claimed MIME used to skip the
       // allowlist entirely. Now the STORED content-type (Info
       // endpoint; uploadAttachment always sets it, falling back to
       // application/octet-stream for unknown files) is enforced too,
@@ -793,7 +791,7 @@ export const sendMessage = createServerFn({ method: "POST" })
         throw new Error("Attachment type does not match its content type.");
       }
     }
-    // Audit-6 B-L2: a non-text message MUST carry its attachment.
+    // A non-text message MUST carry its attachment.
     // Every attachment gate above runs only when attachmentPath is
     // present, so a direct call with type "image" and no path
     // stored a phantom row whose preview lies ("📷 sent a photo").
@@ -808,7 +806,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     if (data.type === "text" && !data.attachmentPath && !(data.body ?? "")) {
       throw new Error("Message can't be empty.");
     }
-    // M14: snapshot the recipient count at send time so ✓✓ doesn't
+    // Snapshot the recipient count at send time so ✓✓ doesn't
     // retroactively flip when a member later leaves (the live
     // member-count denominator would drop and old messages would
     // wrongly become "seen by all"). Old messages without a snapshot
@@ -825,12 +823,12 @@ export const sendMessage = createServerFn({ method: "POST" })
       attachment_url: data.attachmentPath ?? null,
       attachment_meta: data.attachmentMeta ?? null,
       recipient_count: recipientCount ?? null,
-      // Audit-3 A4-N4: idempotency key (unique index, §A4-N4 SQL).
+      // Idempotency key (unique index, SQL).
       client_id: data.clientId ?? null,
     };
     let { error } = await supabase.from("messages").insert(insertPayload);
     // Column missing (SQL not run yet) → retry without the missing
-    // column instead of failing the send (H16 pattern for tolerating
+    // column instead of failing the send (pattern for tolerating
     // unrun SQL). The missing-column check requires "does not exist":
     // a 23505 duplicate-key message ALSO names client_id (via the
     // constraint name) and must NEVER trigger a key-less retry —
@@ -856,11 +854,11 @@ export const sendMessage = createServerFn({ method: "POST" })
       }
     }
     if (error) {
-      // Audit-3 A4-N4: dedupe — a 23505 on client_id means THIS
+      // Dedupe, a 23505 on client_id means THIS
       // logical message already inserted (the first attempt's
       // response was lost). Return success WITHOUT re-running side
       // effects: the first attempt already sent the push. Scoped to
-      // the caller's own rows; any other outcome throws. (The M2
+      // the caller's own rows; any other outcome throws. (The
       // call_id index can never fire here — sendMessage never sets
       // call_id — so a null select below just rethrows.)
       const pgCode = (error as { code?: string }).code;
@@ -880,7 +878,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     // Best-effort Web Push to members whose app is backgrounded/closed.
     // Awaited so the Worker doesn't drop it; failures never break sending.
     // The server must never leak encrypted content into a notification.
-    // M7: derive the preview from TYPE, never from body (except text).
+    // Derive the preview from TYPE, never from body (except text).
     // A video/audio message with a body used to leak that body into the
     // push payload. Mirrors previewForMessage's type mapping.
     const preview =
@@ -896,7 +894,7 @@ export const sendMessage = createServerFn({ method: "POST" })
                 ? "📎 sent a file"
                 : (data.body ?? "").slice(0, 120);
     await notifyNewMessage(data.roomId, userId, preview);
-    // Audit-5 MEDIUM-4: opportunistic orphan sweep (throttled,
+    // Opportunistic orphan sweep (throttled,
     // best-effort — see sweepOrphanAttachments).
     await sweepOrphanAttachments();
     return { ok: true };
@@ -917,7 +915,7 @@ export const signAttachment = createServerFn({ method: "POST" })
     });
     if (viewError) throw dbErr(viewError, "Could not open the attachment — please try again.");
     if (!canView) throw new Error("You do not have access to this attachment.");
-    // M102: the room check alone let any room member mint a signed URL
+    // The room check alone let any room member mint a signed URL
     // for ANY object whose second segment was that room (the uploader
     // segment was never verified). Require the object to actually
     // belong to a message in this room — this subsumes the uploader
@@ -935,7 +933,7 @@ export const signAttachment = createServerFn({ method: "POST" })
     if (!owners || owners.length === 0) {
       throw new Error("This attachment is not part of this conversation.");
     }
-    // H11: force Content-Disposition: attachment. A signed URL opened in
+    // Force Content-Disposition: attachment. A signed URL opened in
     // a new tab downloads instead of rendering — an HTML/SVG file that
     // slipped through can never execute in the browser. Subresource
     // loads (<img>/<video>/<audio>) ignore the disposition and still
@@ -952,7 +950,7 @@ export const deleteMessage = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ messageId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Audit-6 B-L1: deleteMessage was the one destructive message
+    // DeleteMessage was the one destructive message
     // op with NO limiter (30 rapid deletes executed with 0 limiter
     // ops — the same Realtime churn that justified editMessage's
     // cap). 60/10min mirrors editMessage; a human deleting their
@@ -972,7 +970,7 @@ export const deleteMessage = createServerFn({ method: "POST" })
     if (message.user_id !== userId) {
       throw new Error("You can only delete your own messages.");
     }
-    // Audit-3 A4-N28: ex-members must not edit/delete their messages
+    // Ex-members must not edit/delete their messages
     // after removal (the 5-minute RLS window alone does not check
     // current membership).
     await assertOwnMembership(message.room_id, userId);
@@ -989,14 +987,14 @@ export const deleteMessage = createServerFn({ method: "POST" })
     if (!deleted || deleted.length === 0) {
       throw new Error("Delete window expired — messages can only be deleted within 5 minutes.");
     }
-    // M1: post-commit, NEVER throw. The message row is already gone — a
+    // Post-commit, NEVER throw. The message row is already gone, a
     // storage-cleanup failure must not surface as a delete error (the
     // client would toast an error for a delete that succeeded, and the
     // attachment is orphaned either way). Best-effort cleanup; the
     // caller learns via attachmentCleaned whether the file was released.
     let attachmentCleaned = true;
     if (message?.attachment_url) {
-      // Audit-3 A4-N11: only release the file when no OTHER message
+      // Only release the file when no OTHER message
       // still references it (a shared path — only reachable via a
       // direct call since sendMessage now rejects re-use — must not
       // break the surviving message).
@@ -1010,9 +1008,9 @@ export const deleteMessage = createServerFn({ method: "POST" })
         attachmentCleaned = true;
       } else {
         try {
-          // Audit-3 A8-N17: storage deletes go through the admin
+          // Storage deletes go through the admin
           // client (the client-side DELETE policy is dropped) —
-          // the A4-N11 check above already proved no other message
+          // the check above already proved no other message
           // references this file.
           const { error: storageError } = await supabaseAdmin.storage
             .from("chat-attachments")
@@ -1032,14 +1030,14 @@ export const deleteMessage = createServerFn({ method: "POST" })
   });
 
 /**
- * Audit-3 A8-N17: the ONLY client-reachable storage delete. The
+ * The ONLY client-reachable storage delete. The
  * storage DELETE policy ("Owners can delete own chat attachments")
  * is dropped — an owner could otherwise delete their own file under
  * a LIVE message, breaking the attachment for every member. This
  * fn deletes only the caller's OWN files (`<userId>/…` prefix) that
- * NO message references (A4-N11 check) — a live-message file is
+ * NO message references (check), a live-message file is
  * refused — and that are NOT the caller's live avatar
- * (audit-4 L61 check): a live-avatar file is refused too, so
+ * (check): a live-avatar file is refused too, so
  * `profiles.avatar_url` can never be orphaned by this fn.
  * Client cleanups (failed-send, failed avatar save) call
  * this; all other deletes already use supabaseAdmin directly.
@@ -1060,7 +1058,7 @@ export const deleteOwnAttachmentFile = createServerFn({ method: "POST" })
     if (referenced) {
       throw new Error("This file is still referenced by a message.");
     }
-    // Audit-4 L61: also refuse the caller's LIVE avatar — the
+    // Also refuse the caller's LIVE avatar, the
     // messages check alone let a caller pass their own
     // `<userId>/profile/<file>` avatar path (not in messages) and
     // delete it while profiles.avatar_url still pointed at it,
@@ -1096,7 +1094,7 @@ export const toggleReaction = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Audit-3 A4-N5: per-user reaction throttle (unbounded
+    // Per-user reaction throttle (unbounded
     // toggleReaction let one account hammer reactions). Per-user
     // (not per-room): the room is only known after the message read
     // below, and 60/min across rooms is generous for a human.
@@ -1118,7 +1116,7 @@ export const toggleReaction = createServerFn({ method: "POST" })
       .maybeSingle();
     if (memError) throw dbErr(memError, "Could not update the reaction — please try again.");
     if (!membership) throw new Error("You are not a member of this conversation.");
-    // M9: no read-then-write. Delete by the unique key first, then
+    // No read-then-write. Delete by the unique key first, then
     // upsert with ON CONFLICT — return on affected rows. Two concurrent
     // toggles used to both read "no row" → both inserted → one hit the
     // UNIQUE(message_id, user_id, emoji) constraint and surfaced an
@@ -1165,7 +1163,7 @@ async function assertCanManageMembers(roomId: string, callerId: string) {
     .eq("id", roomId)
     .single();
   if (!room) throw new Error("Room not found.");
-  // H8: creator power requires CURRENT membership. A departed creator
+  // Creator power requires CURRENT membership. A departed creator
   // (left the room) keeps no power from outside.
   const { data: callerMembership } = await supabaseAdmin
     .from("room_members")
@@ -1205,7 +1203,7 @@ async function assertCanManageMembers(roomId: string, callerId: string) {
 }
 
 /**
- * Creator handoff on leave (H8): when the room's creator leaves, hand
+ * Creator handoff on leave: when the room's creator leaves, hand
  * created_by to the oldest remaining member so the room stays
  * manageable (and the creator badge stays truthful). Called BEFORE the
  * leaver's membership row is deleted. If nobody remains, created_by
@@ -1228,7 +1226,7 @@ async function transferCreatorOnLeave(roomId: string, leaverId: string) {
     .order("joined_at", { ascending: true })
     .limit(1)
     .maybeSingle();
-  // Audit-4 L15: capture the update result — the old code discarded
+  // Capture the update result, the old code discarded
   // it INCLUDING errors, so a transient DB failure silently left
   // created_by pointing at the leaver (oldest-member fallback kept
   // the room manageable, but the transfer itself had failed).
@@ -1240,7 +1238,7 @@ async function transferCreatorOnLeave(roomId: string, leaverId: string) {
 }
 
 /**
- * DM membership is immutable via add/remove (H7). A DM is a 1:1 room:
+ * DM membership is immutable via add/remove. A DM is a 1:1 room:
  * adding a third person (or removing the partner) would leave is_dm=true
  * with the wrong member count, breaking the DM header, call buttons,
  * and isSeenByAll invariants. Self-leave goes through leaveChat, not here.
@@ -1272,7 +1270,7 @@ export const listRoomMembers = createServerFn({ method: "GET" })
     if (error) throw dbErr(error, "Could not load members — please try again.");
     const ids = (members ?? []).map((m) => m.user_id);
     if (ids.length === 0) return [] as RoomMemberRow[];
-    // H5: member profiles go through the privacy filter (a member who
+    // Member profiles go through the privacy filter (a member who
     // marked their name/avatar private shows as "Someone" / no avatar).
     const [profileMap, { data: room }] = await Promise.all([
       fetchPublicProfiles(supabaseAdmin, ids, context.userId, "table"),
@@ -1316,15 +1314,15 @@ export const removeRoomMember = createServerFn({ method: "POST" })
     if (data.userId !== context.userId) {
       await assertCanManageMembers(data.roomId, context.userId);
     } else {
-      // Audit-3 A4-N2: the self path had NO membership check —
+      // The self path had NO membership check,
       // transferCreatorOnLeave is a no-op for non-creators and the
       // delete below removes 0 rows silently, so a non-member got a
-      // false {ok:true} AND the M65 cleanup below deleted ANY
-      // 0-member room (audit-2 L80). Same assertOwnMembership gate
+      // false {ok:true} AND the cleanup below deleted ANY
+      // 0-member room. Same assertOwnMembership gate
       // as leaveChat, BEFORE any mutation (transferCreatorOnLeave
       // would hand off creatorship for a non-member creator).
       await assertOwnMembership(data.roomId, context.userId);
-      // H8: a creator leaving hands created_by to the oldest remaining
+      // A creator leaving hands created_by to the oldest remaining
       // member (before the leaver's row is deleted).
       await transferCreatorOnLeave(data.roomId, context.userId);
     }
@@ -1335,11 +1333,11 @@ export const removeRoomMember = createServerFn({ method: "POST" })
       .eq("user_id", data.userId)
       .select("user_id");
     if (error) throw dbErr(error, "Could not remove the member — please try again.");
-    // Audit-4 L15: verify a row was actually deleted — the target
+    // Verify a row was actually deleted, the target
     // membership vanishing between the assert and the delete yields
     // 0 rows with no error.
     if (!deleted || deleted.length === 0) throw new Error("Not a member of this chat.");
-    // Audit-2 M65: a removal that empties the room must clean it up
+    // A removal that empties the room must clean it up
     // (same as leaveChat's last-member path) — otherwise a 0-member
     // room row + its messages/attachments orphan forever. A public
     // empty room would re-appear in listRooms and accept re-joins; a
@@ -1348,7 +1346,7 @@ export const removeRoomMember = createServerFn({ method: "POST" })
     // sequence ends here: transferCreatorOnLeave found no successor
     // (created_by = null), this delete drops the count to 0, and the
     // room is deleted below.
-    // Audit-3 A4-N1: NEVER delete on an unknown count — a failed
+    // NEVER delete on an unknown count, a failed
     // count query returns count: null, and (count ?? 0) === 0 would
     // have deleted a room that still has members (plus history +
     // attachments). Throw instead: the member removal above stands,
@@ -1360,11 +1358,11 @@ export const removeRoomMember = createServerFn({ method: "POST" })
     if (countError) throw dbErr(countError, "Could not remove the member — please try again.");
     if ((count ?? 0) === 0) {
       const paths = await listRoomAttachmentPaths(data.roomId).catch(() => [] as string[]);
-      // Audit-3 A8-N13: capture the room-delete error and throw —
+      // Capture the room-delete error and throw,
       // a bare await used to swallow a transient DB failure and
       // return {ok:true} with a 0-member orphan room. The member
       // removal above stands; the room survives and the next
-      // leave/remove retries cleanup (same as A4-N1's count-error).
+      // leave/remove retries cleanup (same as the count-error).
       const { error: deleteError } = await supabaseAdmin.from("rooms").delete().eq("id", data.roomId);
       if (deleteError) throw dbErr(deleteError, "Could not remove the member — please try again.");
       const { failed } = await removeStoragePaths(paths);
@@ -1393,7 +1391,7 @@ export const editMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Audit-5 B1-LOW: editMessage had no cap at all — an account
+    // EditMessage had no cap at all, an account
     // could loop edits on its own messages inside the 5-min window,
     // churning Realtime fan-out to every room member. Rate limit
     // FIRST, per user: 60 edits / 10 min is generous for humans.
@@ -1405,10 +1403,10 @@ export const editMessage = createServerFn({ method: "POST" })
       .single();
     if (readError) throw dbErr(readError, "Could not edit the message — please try again.");
     if (message.user_id !== userId) throw new Error("You can only edit your own messages.");
-    // Audit-3 A4-N28: ex-members must not edit their messages after
+    // Ex-members must not edit their messages after
     // removal (same as deleteMessage).
     await assertOwnMembership(message.room_id, userId);
-    // M4: only text messages are editable. A call message's body is a
+    // Only text messages are editable. A call message's body is a
     // structured JSON payload (editing it breaks the call pill — the
     // parser returns null and the raw body renders); an attachment
     // message's body is null (editing it injects text into it).
@@ -1422,7 +1420,7 @@ export const editMessage = createServerFn({ method: "POST" })
       .select("is_e2ee")
       .eq("id", message.room_id)
       .maybeSingle();
-    // Audit-2 M68: same fail-closed rule as sendMessage — a room-read
+    // Same fail-closed rule as sendMessage, a room-read
     // error (except 42703 = missing is_e2ee column, which cannot mark
     // any room E2EE) or a missing row must not downgrade an edit to
     // plaintext in what might be an encrypted room.
@@ -1434,7 +1432,7 @@ export const editMessage = createServerFn({ method: "POST" })
     ) {
       throw new Error("This room is end-to-end encrypted — send encrypted text only.");
     }
-    // Audit-2 H31: an edit's envelope must be shape-valid too (see
+    // An edit's envelope must be shape-valid too (see
     // sendMessage) — a garbage E2E1: edit would poison the message.
     if (
       (roomRow as { is_e2ee?: boolean } | null)?.is_e2ee === true &&
@@ -1442,9 +1440,9 @@ export const editMessage = createServerFn({ method: "POST" })
     ) {
       throw new Error("This room is end-to-end encrypted — the edit is not a valid encrypted envelope.");
     }
-    // Audit-4 M4: same cross-room replay rejection as sendMessage —
+    // Same cross-room replay rejection as sendMessage,
     // an edit must not plant another room's envelope here.
-    // Audit-5 B3-HIGH: same v2-only write rule as sendMessage.
+    // Same v2-only write rule as sendMessage.
     if ((roomRow as { is_e2ee?: boolean } | null)?.is_e2ee === true) {
       if (getE2EEnvelopeVersion(data.body) !== 2) {
         throw new Error("This encrypted message uses an outdated format that can't be posted — please reload the app and try again.");
@@ -1454,7 +1452,7 @@ export const editMessage = createServerFn({ method: "POST" })
         throw new Error("This encrypted message was created for a different conversation — it can't be posted here.");
       }
     }
-    // Audit-3 A4-N6: same recipient-binding as sendMessage (see above).
+    // Same recipient-binding as sendMessage (see above).
     if ((roomRow as { is_e2ee?: boolean } | null)?.is_e2ee === true) {
       const { data: e2eeMembers, error: e2eeMemberError } = await supabase
         .from("room_members")
@@ -1466,7 +1464,7 @@ export const editMessage = createServerFn({ method: "POST" })
         data.body,
       );
     } else if (data.body.startsWith("E2E1:")) {
-      // Audit-4 M3: same prefix ban as sendMessage (Audit-3 A4-N32)
+      // Same prefix ban as sendMessage
       // — editMessage lacked it, so an edit could plant a fake
       // E2E1: body in a non-E2EE room that renders as "🔒 Encrypted
       // message" in previews without ever being encrypted. The
@@ -1509,7 +1507,7 @@ export const signAvatar = createServerFn({ method: "POST" })
     if (!full.error) {
       profile = full.data;
     } else if (full.error.code === "42703") {
-      // M103: ONLY a missing column (42703 = undefined_column, i.e.
+      // ONLY a missing column (42703 = undefined_column, i.e.
       // the privacy SQL hasn't run yet) tolerates the fallback — no
       // privacy setting exists to honor. Any OTHER error (RLS,
       // transient, …) fails CLOSED to {url: null}: a private avatar
@@ -1531,7 +1529,7 @@ export const signAvatar = createServerFn({ method: "POST" })
     ) {
       return { url: null as string | null };
     }
-    // Audit-2 H30: is_public = false ("hidden") hides the avatar from
+    // Is_public = false ("hidden") hides the avatar from
     // everyone except the owner and existing DM contacts — even when
     // the avatar section itself is public.
     if (
@@ -1543,7 +1541,7 @@ export const signAvatar = createServerFn({ method: "POST" })
     }
     const path = profile?.avatar_url;
     if (!path || !path.startsWith(`${data.userId}/profile/`)) return { url: null as string | null };
-    // Audit-4 L46: signed URLs are BEARER tokens — Supabase cannot
+    // Signed URLs are BEARER tokens, Supabase cannot
     // revoke an issued one, so a Toggle-to-Private only stops NEW
     // signs while already-issued URLs keep working. The only lever
     // is the TTL: 10 min (was 60) bounds the post-toggle window,
@@ -1553,7 +1551,7 @@ export const signAvatar = createServerFn({ method: "POST" })
     // mid-cache and render a broken image.
     const { data: signed, error } = await context.supabase.storage
       .from("chat-attachments")
-      // Audit-2 M66: force Content-Disposition: attachment (same as
+      // Force Content-Disposition: attachment (same as
       // signAttachment). An HTML/SVG file that slipped through as an
       // avatar downloads on direct navigation instead of rendering
       // on the trusted storage origin. Subresource <img> loads ignore
@@ -1564,7 +1562,7 @@ export const signAvatar = createServerFn({ method: "POST" })
   });
 
 /**
- * Per-section privacy, applied at the read layer (H5). Returns the
+ * Per-section privacy, applied at the read layer. Returns the
  * privacy-filtered copy of a set of profiles for the viewer: sections
  * the owner marked private come back hidden (name -> "Someone",
  * avatar -> null). The viewer's own profile is always full.
@@ -1587,26 +1585,26 @@ type PublicProfileRow = {
 };
 
 /**
- * Audit-2 H30: which of the given subjects share an EXISTING DM room
+ * Which of the given subjects share an EXISTING DM room
  * with the viewer? `is_public = false` ("hidden") hides a profile from
  * everyone EXCEPT the viewer themself and their existing DM contacts
  * (a DM is the only 1:1, mutual-ish context — sharing a group room,
- * public or private, does NOT make someone a contact: the audit's
+ * public or private, does NOT make someone a contact: the earlier
  * verify denies a public-room sharer, and group membership is not a
  * visibility choice by the profile owner). Fail CLOSED: any error
  * returns an empty set (nobody counts as a contact) — a transient DB
  * error hides profiles instead of leaking them.
  */
 /**
- * Audit-2 M62: the name a callee may see for a caller. Call flows
+ * The name a callee may see for a caller. Call flows
  * used to store/return the caller's RAW display_name (admin client,
  * no privacy filter) — a private-name caller de-anonymized themself
  * to every callee via the invite row + the push payload. The same
- * "Someone" rule as the profile view (C3) + the H30 gate, composed:
+ * "Someone" rule as the profile view + the gate, composed:
  *   - is_name_public === false -> "Someone" (for everyone but self;
  *     the callee is never the caller here).
  *   - is_public === false (hidden) + callee is NOT an existing DM
- *     contact -> "Someone" (the H30 hidden rule; a DM contact still
+ * contact -> "Someone" (the hidden rule; a DM contact still
  *     sees the real name, exactly like the profile gate).
  * Otherwise the real display_name. Applied at STORE time in both
  * invite creators, so the getters + push payload inherit it.
@@ -1676,7 +1674,7 @@ async function dmContactIds(
 /**
  * Privacy-filtered profiles for a set of user IDs.
  *
- * Audit-2 C3: the profiles table is now own-row-only (the wide-open
+ * The profiles table is now own-row-only (the wide-open
  * profiles_read_all policy is gone), so RLS-subject callers MUST read
  * others' profiles from the profiles_public SECURITY DEFINER view,
  * which applies the per-section privacy filter itself (private name ->
@@ -1688,14 +1686,14 @@ async function dmContactIds(
  *     must keep member presence for private-profile members (the
  *     view would hide it — the viewer's JWT is absent server-side).
  *
- * Pre-§C3 tolerance: if the view does not exist yet (SQL not run),
+ * Older tolerance: if the view does not exist yet (SQL not run),
  * the view query fails with a missing-relation error and we fall back
  * to the table read (old behaviour, wide-open policy still in place
- * because §C3 aborts before changing the policy when the view fails).
+ * because aborts before changing the policy when the view fails).
  * Under the NEW policy the fallback can only return the viewer's own
  * row, so it can never leak — it just degrades to "Someone".
  *
- * Audit-2 H30: on top of the per-section filter, `is_public = false`
+ * On top of the per-section filter, `is_public = false`
  * ("hidden") hides name + avatar from everyone except the viewer
  * themself and their existing DM contacts (see dmContactIds). The DM
  * check runs only when at least one non-self subject is private, so
@@ -1703,7 +1701,7 @@ async function dmContactIds(
  */
 
 /**
- * Audit-2 M53: overlay live presence from the `presence` table onto
+ * Overlay live presence from the `presence` table onto
  * profile rows. The heartbeat writes ONLY `presence` now (never
  * `profiles`, so it no longer broadcasts on Realtime) — a row's
  * `profiles.last_seen_at` is frozen legacy data. This helper
@@ -1711,13 +1709,13 @@ async function dmContactIds(
  * `last_seen_at` + recomputes `is_online` (120s staleness rule) where
  * a presence row exists.
  *
- * Tolerance: ANY presence-query error (missing table pre-§M53, RLS,
- * transient) leaves the rows untouched — pre-§M53 the profiles
+ * Tolerance: ANY presence-query error (missing table older, RLS,
+ * transient) leaves the rows untouched, older the profiles
  * timestamps are still fresh (the old touch_presence wrote them), so
- * the fallback is correct, and post-§M53 a transient failure just
+ * the fallback is correct, and current a transient failure just
  * shows stale presence until the next refetch. Presence is
  * low-stakes display data, so fail-to-stale (with a warn) is right
- * here — unlike H35's privacy fallback, where fail-open would leak.
+ * here, unlike the privacy fallback, where fail-open would leak.
  */
 async function attachPresence(
   client: typeof supabaseAdmin,
@@ -1774,7 +1772,7 @@ async function fetchPublicProfiles(
         (error as { code?: string }).code === "PGRST205" ||
         /does not exist/i.test((error as { message?: string }).message ?? "");
       if (!missingView) throw dbErr(error, "Could not load the profile — please try again.");
-      // View missing (pre-§C3) -> fall through to the table read below.
+      // View missing (older) -> fall through to the table read below.
     }
   }
   if (!fromView) {
@@ -1787,7 +1785,7 @@ async function fetchPublicProfiles(
     if (!full.error) {
       rows = (full.data ?? []) as Row[];
     } else if ((full.error as { code?: string }).code === "42703") {
-      // Audit-2 H35 (signAvatar pattern): the privacy-column-free
+      // (signAvatar pattern): the privacy-column-free
       // fallback runs ONLY on 42703 (undefined_column — the privacy
       // SQL hasn't run yet, so no privacy setting exists to honor).
       // ANY other error throws — a transient RLS/timeout error must
@@ -1809,19 +1807,19 @@ async function fetchPublicProfiles(
         rows.map((r) => r.id),
       )
     : new Set<string>();
-  // Audit-2 M53: overlay live presence from the `presence` table
+  // Overlay live presence from the `presence` table
   // (heartbeat writes there now, never profiles). Runs BEFORE the
-  // H30 gate so hidden users' presence is nulled by the gate below.
+  // Gate so hidden users' presence is nulled by the gate below.
   await attachPresence(client, rows);
   for (const r of rows) {
     const isSelf = r.id === viewerId;
-    // H30: hidden profile (private + not a DM contact + not self) —
+    // Hidden profile (private + not a DM contact + not self),
     // name -> "Someone", avatar -> null. Per-section flags still apply
     // underneath (view rows already carry the view's filter;
     // is_name_public/is_avatar_public are undefined on view rows, so
     // those checks no-op there and only bite on table rows).
-    // M53: a hidden profile shows no presence at all (the view's
-    // gate is shared-room; H30's DM-only rule is stricter and wins).
+    // A hidden profile shows no presence at all (the view's
+    // gate is shared-room; the DM-only rule is stricter and wins).
     const hidden = !isSelf && r.is_public === false && !contacts.has(r.id);
     out.set(r.id, {
       id: r.id,
@@ -1843,7 +1841,7 @@ async function fetchPublicProfiles(
 }
 
 /**
- * Privacy-filtered profiles for an arbitrary set of user IDs (H5).
+ * Privacy-filtered profiles for an arbitrary set of user IDs.
  * Used by the room page (DM peer header + message sender names), which
  * previously queried profiles directly and leaked private names/avatars
  * to the client. Returns one entry per requested ID (null when the
@@ -1890,7 +1888,7 @@ export const getPublicProfile = createServerFn({ method: "GET" })
     if (!full.error) {
       profile = full.data;
     } else if ((full.error as { code?: string }).code === "42703") {
-      // Audit-2 H35 (signAvatar pattern): base fallback ONLY on
+      // (signAvatar pattern): base fallback ONLY on
       // 42703 (privacy columns missing). Any other error throws —
       // never downgrade to unfiltered profile data.
       const base = await supabaseAdmin
@@ -1904,9 +1902,9 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       throw dbErr(full.error, "Could not load the profile — please try again.");
     }
     if (!profile) return null;
-    // Audit-2 M53: overlay live presence from the `presence` table
+    // Overlay live presence from the `presence` table
     // (heartbeat writes there now, never profiles). Runs before the
-    // H30 gate so a hidden profile's presence is nulled below.
+    // Gate so a hidden profile's presence is nulled below.
     {
       const presenceRow = {
         id: data.userId,
@@ -1917,7 +1915,7 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       profile.last_seen_at = presenceRow.last_seen_at;
       profile.is_online = presenceRow.is_online;
     }
-    // Audit-2 H30: is_public = false ("hidden") hides the WHOLE
+    // Is_public = false ("hidden") hides the WHOLE
     // profile — name, avatar, bio, status, AND presence — from
     // everyone except the viewer themself and existing DM contacts.
     // (Per-section flags still apply underneath for public profiles.)
@@ -1932,11 +1930,11 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       avatarUrl: hidden ? null : isSelf || profile.is_avatar_public !== false ? profile.avatar_url : null,
       bio: hidden ? null : isSelf || profile.is_bio_public !== false ? profile.bio : null,
       status: hidden ? null : isSelf || profile.is_status_public !== false ? profile.custom_status : null,
-      // H25: NEVER return the raw is_online column — touch_presence only
+      // NEVER return the raw is_online column, touch_presence only
       // ever sets it true (never false), so anyone who was ever online
       // showed "Online now" forever. Every other reader converts via
       // isUserOnline(last_seen_at) (120s staleness rule); this path does
-      // the same. H30: a hidden profile shows no presence at all.
+      // the same. A hidden profile shows no presence at all.
       isOnline: hidden ? false : isUserOnline(profile.last_seen_at),
       lastSeenAt: hidden ? null : profile.last_seen_at,
     };
@@ -2023,7 +2021,7 @@ export const pinChat = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .select("user_id");
     if (error) throw dbErr(error, "Could not update the chat — please try again.");
-    // Audit-4 L15: verify a row was actually updated — membership
+    // Verify a row was actually updated, membership
     // deleted between the assert and the update yields 0 rows with
     // NO error, and the old code reported {ok:true} (client toasted
     // success, refresh showed the old state).
@@ -2044,7 +2042,7 @@ export const muteChat = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .select("user_id");
     if (error) throw dbErr(error, "Could not update the chat — please try again.");
-    // Audit-4 L15: verify a row was actually updated (same race as
+    // Verify a row was actually updated (same race as
     // pinChat — membership deleted between assert and update).
     if (!updated || updated.length === 0) throw new Error("Not a member of this chat.");
     return { ok: true };
@@ -2055,14 +2053,14 @@ export const leaveChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ roomId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    // Audit-3 A4-N30: atomic leave — membership check + creator
+    // Atomic leave, membership check + creator
     // transfer + membership delete + maybe room delete in ONE
     // transaction inside the RPC, so a join can no longer land
     // between the count and the delete and get cascade-deleted.
     // Attachment paths are listed BEFORE the RPC (it may delete the
     // room), and storage is released only if it reports deletion.
     // A missing function (pre-SQL) falls back to the old three-step
-    // path (H16 pattern) — the race stays open until the audit3
+    // path, the race stays open until the
     // SQL has run.
     const prePaths = await listRoomAttachmentPaths(data.roomId).catch(
       () => [] as string[],
@@ -2090,7 +2088,7 @@ export const leaveChat = createServerFn({ method: "POST" })
       "[leaveChat] leave_room_atomic RPC missing — falling back to three-step leave (race open until audit3 SQL runs).",
     );
     await assertOwnMembership(data.roomId, context.userId);
-    // M3: a DM is a shared 1:1 room — "leaving" it deletes the whole
+    // A DM is a shared 1:1 room, "leaving" it deletes the whole
     // room. Removing only the leaver's membership left a 1-member
     // zombie room for the peer, and the next get_or_create_dm found no
     // room containing BOTH members and forked a SECOND DM room (the
@@ -2102,9 +2100,9 @@ export const leaveChat = createServerFn({ method: "POST" })
       .maybeSingle();
     if (room?.is_dm) {
       const paths = await listRoomAttachmentPaths(data.roomId).catch(() => [] as string[]);
-      // Audit-3 A8-N13: capture the room-delete error and throw
+      // Capture the room-delete error and throw
       // (bare await swallowed a transient failure → false {ok:true}).
-      // Audit-4 L15: verify a row was actually deleted — the room
+      // Verify a row was actually deleted, the room
       // vanishing between the assert and the delete yields 0 rows
       // with no error.
       const { data: deletedRoom, error: deleteError } = await supabaseAdmin
@@ -2121,7 +2119,7 @@ export const leaveChat = createServerFn({ method: "POST" })
       }
       return { ok: true };
     }
-    // H8: a creator leaving hands created_by to the oldest remaining
+    // A creator leaving hands created_by to the oldest remaining
     // member (before the leaver's row is deleted).
     await transferCreatorOnLeave(data.roomId, context.userId);
     const { data: deleted, error } = await supabaseAdmin
@@ -2131,10 +2129,10 @@ export const leaveChat = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .select("user_id");
     if (error) throw dbErr(error, "Could not leave the chat — please try again.");
-    // Audit-4 L15: verify a row was actually deleted (same race as
+    // Verify a row was actually deleted (same race as
     // removeRoomMember — membership gone between assert and delete).
     if (!deleted || deleted.length === 0) throw new Error("Not a member of this chat.");
-    // Audit-3 A4-N1: NEVER delete on an unknown count — a failed
+    // NEVER delete on an unknown count, a failed
     // count query returns count: null, and (count ?? 0) === 0 would
     // have deleted a room that still has members (plus history +
     // attachments). Throw instead: the leaver's removal above stands,
@@ -2145,14 +2143,14 @@ export const leaveChat = createServerFn({ method: "POST" })
       .eq("room_id", data.roomId);
     if (countError) throw dbErr(countError, "Could not leave the chat — please try again.");
     if ((count ?? 0) === 0) {
-      // M2: last member left — the room is deleted, so release its
+      // Last member left, the room is deleted, so release its
       // attachments too (capture paths before the cascade wipes them).
       const paths = await listRoomAttachmentPaths(data.roomId).catch(() => [] as string[]);
-      // Audit-3 A8-N13: capture the room-delete error and throw
+      // Capture the room-delete error and throw
       // (bare await swallowed a transient failure → false {ok:true}
       // with a 0-member orphan room; the leaver's removal stands
       // and the next leave/remove retries cleanup).
-      // Audit-4 L15: NO row-count throw here, deliberately — this
+      // NO row-count throw here, deliberately, this
       // delete is cleanup, not the leave itself (the membership
       // delete above already succeeded), and count==0 was JUST
       // verified, so 0 rows only means a concurrent cleanup
@@ -2168,7 +2166,7 @@ export const leaveChat = createServerFn({ method: "POST" })
   });
 
 /**
- * M2: list a room's attachment storage paths BEFORE the room (and its
+ * List a room's attachment storage paths BEFORE the room (and its
  * messages, via FK cascade) is deleted — afterwards the paths are
  * unrecoverable and the files orphan forever. Attachment paths are
  * `<userId>/<roomId>/…` (one prefix per sender), so the messages table
@@ -2197,7 +2195,7 @@ async function listRoomAttachmentPaths(roomId: string): Promise<string[]> {
 
 /**
  * Remove storage paths in chunks of 1000 (storage.remove's limit).
- * Best-effort (M1's principle: post-commit, never throw) — returns the
+ * Best-effort (the principle: post-commit, never throw), returns the
  * counts so the caller can warn about orphans.
  */
 async function removeStoragePaths(paths: string[]): Promise<{ cleaned: number; failed: number }> {
@@ -2217,8 +2215,8 @@ async function removeStoragePaths(paths: string[]): Promise<{ cleaned: number; f
 }
 
 /**
- * Audit-5 MEDIUM-4: opportunistic orphan-attachment sweep (H27's GC
- * pattern). find_orphan_attachments (§A5-M4, audit4 SQL) lists
+ * Opportunistic orphan-attachment sweep (the GC
+ * pattern). Find_orphan_attachments lists
  * chat-attachments objects older than 7 days that no message
  * references and that are not a live avatar — files uploaded but
  * never attached (failed sends, scripted tus abuse). They are
@@ -2255,7 +2253,7 @@ export const deleteRoom = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ roomId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertCanDeleteRoom(data.roomId, context.userId);
-    // M2: capture attachment paths BEFORE the delete (cascade wipes messages).
+    // Capture attachment paths BEFORE the delete (cascade wipes messages).
     const paths = await listRoomAttachmentPaths(data.roomId).catch(() => [] as string[]);
     const { data: deletedRoom, error } = await supabaseAdmin
       .from("rooms")
@@ -2263,7 +2261,7 @@ export const deleteRoom = createServerFn({ method: "POST" })
       .eq("id", data.roomId)
       .select("id");
     if (error) throw dbErr(error, "Could not delete the room — please try again.");
-    // Audit-4 L15: verify a row was actually deleted — the room
+    // Verify a row was actually deleted, the room
     // vanishing between the creator assert and the delete yields 0
     // rows with no error (false {ok:true}, storage cleanup below
     // would run against an already-gone room).
@@ -2279,7 +2277,7 @@ export const deleteRoom = createServerFn({ method: "POST" })
   });
 
 /**
- * Audit-6 B-L3: deletion is NOT member management. deleteRoom used
+ * Deletion is NOT member management. DeleteRoom used
  * to ride on assertCanManageMembers, whose oldest-member fallback
  * (for creator-less rooms) silently authorized TOTAL deletion —
  * room, messages and files — for a non-creator. Deletion requires
@@ -2287,7 +2285,7 @@ export const deleteRoom = createServerFn({ method: "POST" })
  * one exception: a truly ownerless room (created_by NULL — the
  * creator's account was deleted) may be cleaned up by its oldest
  * remaining member; a room whose creator merely left is NOT
- * ownerless (H8's leave-transfer makes the successor the creator,
+ * ownerless (the leave-transfer makes the successor the creator,
  * so they pass the first check as created_by themselves).
  */
 async function assertCanDeleteRoom(roomId: string, callerId: string) {
@@ -2342,19 +2340,19 @@ export const getUnreadCounts = createServerFn({ method: "GET" })
  */
 /**
  * Fast invite-row-only write. The caller awaits this BEFORE sending the
- * Realtime invite signal, so the callee's server-side verification (C4)
+ * Realtime invite signal, so the callee's server-side verification
  * finds the row when the signal lands. Tolerant: if the call_invites
  * table doesn't exist yet, the call still proceeds — the callee fails
  * open on a table-missing error and the call works as before.
  */
 /**
- * H26: call gate shared by createCallInvite + notifyIncomingCall.
+ * Call gate shared by createCallInvite + notifyIncomingCall.
  * Without it any authenticated caller could call ANY user — including
  * users who set their profile private to stop new contact (the
  * getOrCreateDm private-profile gate was fully bypassed), with no rate
  * limit and no self-call rejection. Gating only notifyIncomingCall
  * would NOT be enough: the caller proceeds with the Realtime signal
- * even if notify fails — but the callee's C4 verification drops signals
+ * even if notify fails, but the callee's verification drops signals
  * with no invite row, so gating invite creation gates the whole call.
  */
 async function assertCanCall(callerId: string, peerId: string): Promise<void> {
@@ -2372,7 +2370,7 @@ async function assertCanCall(callerId: string, peerId: string): Promise<void> {
   if (!withPrivacy.error) {
     callee = withPrivacy.data;
   } else if ((withPrivacy.error as { code?: string }).code === "42703") {
-    // Audit-2 H35 (signAvatar pattern): the no-is_public fallback runs
+    // (signAvatar pattern): the no-is_public fallback runs
     // ONLY on 42703 (column missing — pre-SQL world). ANY other error
     // blocks the call — a transient error must never silently drop the
     // private-profile gate and treat the callee as public.
@@ -2389,7 +2387,7 @@ async function assertCanCall(callerId: string, peerId: string): Promise<void> {
   if (!callee) throw new Error("User not found.");
 
   // Private profile: only existing DM contacts may call (mirrors the
-  // get_or_create_dm gate in H9). A shared group room does NOT count.
+  // get_or_create_dm gate in). A shared group room does NOT count.
   if (callee.is_public === false) {
     const { data: myRooms } = await supabaseAdmin
       .from("room_members")
@@ -2431,7 +2429,7 @@ async function assertCanCall(callerId: string, peerId: string): Promise<void> {
 }
 
 /**
- * H27: garbage-collect dead call_invites rows (unbounded-table fix).
+ * Garbage-collect dead call_invites rows (unbounded-table fix).
  * reportCallEvent must NOT delete the row on a terminal transition —
  * the receiver verifies the matching decline/end signal against the
  * row AFTER it is reported (report-before-signal), so deleting it
@@ -2467,7 +2465,7 @@ async function cleanupStaleCallInvites(): Promise<void> {
 }
 
 /**
- * Audit-2 C1: one random 256-bit secret per call, generated SERVER-side
+ * One random 256-bit secret per call, generated SERVER-side
  * (never client-side — a client could pick a weak/guessable secret) and
  * stored on the invite row. Every offer/answer/ice signal carries
  * HMAC-SHA256(secret, callId || kind || payload); the receiver verifies
@@ -2492,25 +2490,25 @@ export const createCallInvite = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const callerId = context.userId;
-    // Audit-3 A8-N9: attempt-based rate limit FIRST (A4-N5 pattern).
+    // Attempt-based rate limit FIRST.
     // assertCanCall's row-count limiter never trips on a fixed-callId
     // loop (ignoreDuplicates creates no new row), so a retry loop
     // could spin invite creation + Realtime signals unboundedly.
     // 10 attempts / 60s per caller; fail CLOSED if the RPC/table is
-    // missing (Audit-4 H7).
+    // missing.
     await checkRateLimitKey(`call-create:${callerId}`, 10, 60);
-    // H26: privacy + self-call + rate-limit gate (see assertCanCall).
+    // Privacy + self-call + rate-limit gate (see assertCanCall).
     await assertCanCall(callerId, data.peerId);
-    // H27: sweep dead invite rows (best-effort).
+    // Sweep dead invite rows (best-effort).
     await cleanupStaleCallInvites();
-    // Audit-2 M62: privacy-filtered caller name (see callerNameForCallee).
+    // Privacy-filtered caller name (see callerNameForCallee).
     const callerName = await callerNameForCallee(callerId, data.peerId);
-    // Audit-2 C1: fresh per-call HMAC secret. Returned to the caller so
+    // Fresh per-call HMAC secret. Returned to the caller so
     // it can MAC its offer/answer/ice; the callee fetches it via
     // getCallInvite / getPendingInvites (both participant-only).
     const secret = generateCallSecret();
     try {
-      // Audit-2 H28: NEVER overwrite an existing invite row. The old
+      // NEVER overwrite an existing invite row. The old
       // upsert({ onConflict: "id" }) let ANY caller overwrite ANY
       // invite by callId — caller/callee/status/secret all replaced,
       // the real call's row regressed to "ringing", the callee's
@@ -2554,7 +2552,7 @@ export const createCallInvite = createServerFn({ method: "POST" })
       // lost response), its secret is the one the callee may already
       // hold — return THAT, not the fresh one (rotating would break
       // the callee's MAC verification of the in-flight offer).
-      // Audit-3 A8-N7: if the row pre-exists with a NULL secret
+      // If the row pre-exists with a NULL secret
       // (notifyIncomingCall ran first and created a secret-less
       // row), backfill it with the fresh secret — otherwise the
       // callee fetches secret: null and the call fails closed
@@ -2573,11 +2571,11 @@ export const createCallInvite = createServerFn({ method: "POST" })
           .select("secret")
           .eq("id", data.callId)
           .maybeSingle();
-        // Audit-4 M11: a null secret is NEVER a valid success — the
+        // A null secret is NEVER a valid success, the
         // backfill update may have failed (DB error) and the callee
         // can never verify the offer MAC of a secret-less row (offer
         // dropped, accept fails, misleading "declined"). Fail the
-        // create instead: the provider aborts (H1) rather than
+        // create instead: the provider aborts rather than
         // starting 30s of dead ringing.
         if (refilled?.secret == null) {
           return { ok: false, secret: null, tableMissing: false };
@@ -2594,7 +2592,7 @@ export const createCallInvite = createServerFn({ method: "POST" })
  * Report a call lifecycle event (accepted / declined / ended) to the
  * server-side invite row. The sender MUST call this BEFORE sending the
  * matching Realtime signal — the receiver verifies the signal against
- * this row (C4), so the row must be written first.
+ * this row, so the row must be written first.
  *
  * Authz: only a participant of the invite may report. Only the callee
  * may accept/decline. A terminal status (declined/ended) is never
@@ -2627,7 +2625,7 @@ export const reportCallEvent = createServerFn({ method: "POST" })
     ) {
       return { ok: false, applied: false, terminal: false };
     }
-    // Audit-2 H17: an already-terminal row must NOT report success as
+    // An already-terminal row must NOT report success as
     // if the transition applied. The old code returned { ok: true }
     // here, so a late accept (caller already timed out / failed) looked
     // recorded — the callee went in-call alone (ghost). `terminal: true`
@@ -2636,7 +2634,7 @@ export const reportCallEvent = createServerFn({ method: "POST" })
     if (invite.status !== "ringing" && invite.status !== "accepted") {
       return { ok: true, applied: false, terminal: true };
     }
-    // Audit-2 M38: the row is the cross-tab arbiter. `accepted` on an
+    // The row is the cross-tab arbiter. `accepted` on an
     // already-`accepted` row means another tab took the call in the
     // same instant (BroadcastChannel can't close a sub-task window) —
     // the second accept must NOT land: the caller would get a second
@@ -2647,7 +2645,7 @@ export const reportCallEvent = createServerFn({ method: "POST" })
     if (data.event === "accepted" && invite.status === "accepted") {
       return { ok: true, applied: false, terminal: false, alreadyAccepted: true };
     }
-    // Audit-2 M39: `declined` on an already-`accepted` row must NOT
+    // `declined` on an already-`accepted` row must NOT
     // flip a live call's row to "declined" — the busy-decline path
     // (another tab in-call, this tab gets the same invite) would
     // corrupt the row of a call the sibling tab already accepted.
@@ -2655,7 +2653,7 @@ export const reportCallEvent = createServerFn({ method: "POST" })
     if (data.event === "declined" && invite.status === "accepted") {
       return { ok: true, applied: false, terminal: false, alreadyAccepted: true };
     }
-    // Audit-3 A8-N8: the UPDATE is conditional on the status the
+    // The UPDATE is conditional on the status the
     // read enforced — two concurrent reports (two tabs: accept +
     // decline) used to both read `ringing`, both pass the checks,
     // and both claim applied:true while last-writer-won. Now the
@@ -2692,11 +2690,11 @@ export const reportCallEvent = createServerFn({ method: "POST" })
   });
 
 /**
- * Audit-2 L49: delete the caller's OWN call-history rows — one row
+ * Delete the caller's OWN call-history rows, one row
  * ({id}) or all of them ({all: true}). The calls table had no delete
  * path at all (no policy, no fn), so history was append-only.
  * Ownership is enforced by the explicit user_id match on the admin
- * client (bypasses RLS — the §L49 `calls_delete_own` policy covers
+ * client (bypasses RLS, the `calls_delete_own` policy covers
  * direct PostgREST deletes) + the affected-row check: a single
  * delete that matches 0 rows is someone else's row (or a stale id),
  * and throws instead of silently "succeeding".
@@ -2727,9 +2725,9 @@ export const deleteCallHistory = createServerFn({ method: "POST" })
 
 /**
  * Participant-only read of a call invite's status — used by the receiver
- * to verify an accept / decline / end signal (C4). `tableMissing` is
+ * to verify an accept / decline / end signal. `tableMissing` is
  * true when the call_invites table doesn't exist yet; the receiver then
- * fails open (pre-C4 behaviour) instead of dropping a real call.
+ * fails open (older behaviour) instead of dropping a real call.
  */
 export const getCallStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -2760,12 +2758,12 @@ export const getCallStatus = createServerFn({ method: "GET" })
   });
 
 /**
- * Audit-4 M10 (replaces the old H34 rule): invite freshness must
+ * (replaces the old rule): invite freshness must
  * cover the caller's FULL legitimate ring window, not just 30s
  * from row creation. The row is created BEFORE startCall; the
  * caller's ring timeout is re-armed at the OFFER, and the offer
  * can go out up to ~30s later (the mic/camera prompt is capped
- * by the first ring timeout — A5-N3). So the caller can
+ * by the first ring timeout). So the caller can
  * legitimately ring until ~60s after row creation; the old 30s
  * freshness made a callee recovering at row-age 32s (slow prompt:
  * offer at 25s, caller rings to 55s) get "call already ended"
@@ -2774,7 +2772,7 @@ export const getCallStatus = createServerFn({ method: "GET" })
  * The row's status check still gates recovery (a caller that
  * timed out reported "ended"), so the extra window only matters
  * when the caller couldn't report (crash) — and the accept path
- * still fails safe there (offer wait → failed, H17 guards the
+ * still fails safe there (offer wait → failed, guards the
  * row). (The 60s in assertCanCall's rate-limit window is a
  * separate per-minute limit — not freshness — and stays.)
  */
@@ -2793,20 +2791,20 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const callerId = context.userId;
-    // Audit-4 L64: attempt limiter FIRST (A8-N9 pattern, like
+    // Attempt limiter FIRST (pattern, like
     // createCallInvite) — the old order ran assertCanCall (up to ~4
     // admin queries) before throttling, so a flood burned the
     // expensive gate on every attempt before being stopped.
-    // Audit-2 H29: rate-limit notify ATTEMPTS per (caller, callee)
+    // Rate-limit notify ATTEMPTS per (caller, callee)
     // pair — 10 per 60s. assertCanCall's row-count limit never tripped
     // on a reused callId (the ignoreDuplicates upsert below creates no
     // new row), so a fixed callId in a loop sent unlimited pushes and
     // buzzed the victim's phone forever. Attempts are counted, not
-    // rows. Same atomic RPC as H4's limiter (fail CLOSED on RPC
-    // error — Audit-4 H7). The legit flow calls notify once per call, so 10
+    // rows. Same atomic RPC as the limiter (fail CLOSED on RPC
+    // error). The legit flow calls notify once per call, so 10
     // per minute per callee is generous.
     await checkRateLimitKey(`call-notify:${callerId}:${data.peerId}`, 10, 60);
-    // Audit-5 B1-MEDIUM: GLOBAL per-caller attempt cap. The per-pair
+    // GLOBAL per-caller attempt cap. The per-pair
     // limiter above mints a fresh bucket whenever the caller rotates
     // peerIds, and assertCanCall's per-caller cap counts invite ROWS
     // — it fails open when call_invites is missing (pre-SQL world)
@@ -2816,33 +2814,33 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
     // every table state. The legit flow notifies once per call, so
     // 10/min is generous.
     await checkRateLimitKey(`call-notify-global:${callerId}`, 10, 60);
-    // H26: privacy + self-call + rate-limit gate (see assertCanCall).
+    // Privacy + self-call + rate-limit gate (see assertCanCall).
     // Defense in depth: createCallInvite already gates, but notify is
     // independently callable, so it gates too.
     await assertCanCall(callerId, data.peerId);
-    // Audit-2 M62: privacy-filtered caller name (see callerNameForCallee).
+    // Privacy-filtered caller name (see callerNameForCallee).
     const callerName = await callerNameForCallee(callerId, data.peerId);
 
     // Record the pending invite (insert-if-absent: a retried notify must not
     // clash). MUST NOT overwrite an existing row: createCallInvite already
     // wrote it as "ringing", and the callee may since have reported
     // "accepted" — a plain upsert here would regress the status back to
-    // "ringing" and the caller's accept verification (C4) would drop a
+    // "ringing" and the caller's accept verification would drop a
     // real accept. Tolerant: if vibetalk-call-invites.sql hasn't run yet,
     // the row is skipped but the push below still goes out (closed-app
     // pickup is the only part that needs the table).
-    // Audit-4 M11: the upsert carries a fresh secret, and a pre-existing
+    // The upsert carries a fresh secret, and a pre-existing
     // secret-less row (written by a notify before this fix, or by a
-    // concurrent writer) is backfilled with the A8-N7 pattern. A
+    // concurrent writer) is backfilled with the pattern. A
     // secret-less row could never be healed by createCallInvite — the
-    // provider never retries create for the same callId after H1 — so
+    // provider never retries create for the same callId after, so
     // the callee rang for a call whose offer MAC could never verify
     // (offer dropped, accept failed, misleading "declined"). The
     // secret is returned so a caller that notifies before starting
     // can MAC with the stored secret. An existing secret is never
     // overwritten (ignoreDuplicates + conditional backfill).
     let rowSecret: string | null = null;
-    // Audit-4 M15: the row's status (null = no row / table missing).
+    // The row's status (null = no row / table missing).
     let rowStatus: string | null = null;
     try {
       const secret = generateCallSecret();
@@ -2863,12 +2861,12 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
         .select("caller_id, callee_id, secret, status")
         .eq("id", data.callId)
         .maybeSingle();
-      // Audit-6 B-I2: an ERRORED read used to be indistinguishable
+      // An ERRORED read used to be indistinguishable
       // from "no row" — row stayed null, rowStatus stayed null, and
-      // the M15 no-re-ring guard below treated it as the missing-
+      // the no-re-ring guard below treated it as the missing-
       // table case and fanned the push out: a transient DB error
       // re-rang a call that had already ended. Now: a missing TABLE
-      // (pre-SQL) still fails open per C2; any OTHER read error
+      // (pre-SQL) still fails open; any OTHER read error
       // means the status is UNKNOWN — do not ring.
       if (rowError) {
         const tableMissing =
@@ -2881,7 +2879,7 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
           return { ok: true, pushed: false, secret: null };
         }
       }
-      // Audit-5 B1-HIGH: ownership check (createCallInvite's pattern).
+      // Ownership check (createCallInvite's pattern).
       // ignoreDuplicates leaves a FOREIGN row untouched, so without
       // this check the read-back below would hand the victim pair's
       // per-call HMAC secret to whoever supplies their callId —
@@ -2916,7 +2914,7 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
       // Invite persistence failed — push still goes out below.
     }
 
-    // Audit-4 M15: a replayed notify for a call the callee already
+    // A replayed notify for a call the callee already
     // took (accepted / declined / ended) must not re-ring the phone.
     // The ignoreDuplicates upsert leaves a terminal row untouched,
     // but the old code never read the row back and fanned the push
@@ -2931,7 +2929,7 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
       const vapidPublic = process.env.VAPID_PUBLIC_KEY;
       const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
       if (!vapidPublic || !vapidPrivate) return { ok: true, pushed: false, secret: rowSecret };
-      // Audit-2 M59: the subs-query error was swallowed (error not
+      // The subs-query error was swallowed (error not
       // even destructured, and the outer catch returned pushed:false
       // with no log) — a failed query silently sent no call push.
       // Log with the call id and return pushed:false (the caller
@@ -2950,7 +2948,7 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
       }
       if (!subs || subs.length === 0) return { ok: true, pushed: false, secret: rowSecret };
       const { sendWebPush, vapidSubject } = await import("@/lib/webpush-send.server");
-      // Audit-4 L31: honor the callee's preview preference (L70) —
+      // Honor the callee's preview preference,
       // the old code always sent the caller's name in the body,
       // ignoring show_notification_previews. Previews OFF gets a
       // nameless payload (title "VibeTalk", body "Incoming call"
@@ -2960,7 +2958,7 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
       // (it is identifying and unused downstream — the tap handler
       // + client read identity from the invite row). `from` stays
       // (a UUID alone identifies nobody, and the tap handler needs
-      // it). Lookup mirrors M22: retry a transient failure once,
+      // it). Lookup mirrors: retry a transient failure once,
       // 42703 (column missing, pre-SQL) fails open immediately, a
       // persistent failure fails open with a warning (a missed
       // hidden-preview beats a missed/delayed ring).
@@ -3016,17 +3014,17 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
             {
               publicKey: vapidPublic,
               privateKey: vapidPrivate,
-              subject: vapidSubject(), // M72: was a hardcoded literal
+              subject: vapidSubject(), // Was a hardcoded literal
             },
-            30, // H34: 30s TTL = the ring timeout. A call invite push
+            30, // 30s TTL = the ring timeout. A call invite push
               // delivered after 30s would wake the user for a dead call.
           );
-          // Audit-2 H21: delete ONLY on 404/410. 401/403 also fires
+          // Delete ONLY on 404/410. 401/403 also fires
           // for server-side problems (bad VAPID key / subject / clock
           // skew) — deleting on it wiped every subscription in one
           // sweep on a single bad deploy. Row kept + logged instead.
           if (!result.ok && (result.status === 404 || result.status === 410)) {
-            // Audit-2 M49: scope the delete to THIS user's row (same
+            // Scope the delete to THIS user's row (same
             // shared-browser / same-endpoint reason as notifyNewMessage).
             await supabaseAdmin
               .from("push_subscriptions")
@@ -3043,7 +3041,7 @@ export const notifyIncomingCall = createServerFn({ method: "POST" })
       return { ok: true, pushed: true, secret: rowSecret };
     } catch (err) {
       // Push failure never breaks the call — the Realtime invite went.
-      // Audit-4 L32: the old catch swallowed everything with NO log,
+      // The old catch swallowed everything with NO log,
       // so a failed fan-out (dynamic-import failure, a throwing
       // vapidSubject, a throwing prefs lookup) was invisible. Log it
       // with the call id; the return value is unchanged (best-effort).
@@ -3073,7 +3071,7 @@ export const getCallInvite = createServerFn({ method: "GET" })
       .eq("callee_id", context.userId)
       .maybeSingle();
     if (error) {
-      // Distinguish "table doesn't exist yet" (fail open — pre-C4 behaviour)
+      // Distinguish "table doesn't exist yet" (fail open, older behaviour)
       // from "no such invite" (fail closed — drop a spoofed invite).
       const tableMissing =
         error.code === "PGRST205" || /does not exist/i.test(error.message ?? "");
@@ -3089,10 +3087,10 @@ export const getCallInvite = createServerFn({ method: "GET" })
         from: invite.caller_id,
         fromName: invite.caller_name,
         type: invite.type as "voice" | "video",
-        // Audit-2 C1: the per-call HMAC secret. Participant-only (this
+        // The per-call HMAC secret. Participant-only (this
         // fn already filters callee_id = caller), so the callee can
         // verify the caller's offer/answer/ice MACs. NULL for rows
-        // created before the §C1 SQL ran -> the engine fails closed.
+        // created before the SQL ran -> the engine fails closed.
         secret: (invite.secret as string | null) ?? null,
       },
       tableMissing: false,
@@ -3115,12 +3113,12 @@ export const postCallMessage = createServerFn({ method: "POST" })
     z
       .object({
         roomId: z.string().uuid(),
-        // M23: the callId of the finished call — must match a real
+        // The callId of the finished call, must match a real
         // invite row. (Not z.string().uuid(): newCallId falls back to
         // `call-<ts>-<rand>` when crypto.randomUUID is unavailable.)
         callId: z.string().min(1).max(100),
         type: z.enum(["voice", "video"]),
-        // Audit-2 M40: "cancelled" — the caller aborted while ringing
+        // "cancelled", the caller aborted while ringing
         // (not a miss). No missed-call push for it; the chat entry
         // reads "Cancelled voice call".
         status: z.enum(["completed", "missed", "declined", "failed", "cancelled"]),
@@ -3145,7 +3143,7 @@ export const postCallMessage = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!membership) throw new Error("You are not a member of this chat.");
 
-    // Audit-4 L64: the cheap 5s duplicate guard runs FIRST — the old
+    // The cheap 5s duplicate guard runs FIRST, the old
     // order ran the full invite-proof reads (invite + members +
     // checks) before it, so a rapid re-post burned the proof
     // queries. A re-post within 5s is rejected here without them.
@@ -3166,7 +3164,7 @@ export const postCallMessage = createServerFn({ method: "POST" })
       throw new Error("Please wait before posting another call update.");
     }
 
-    // M23: proof a call actually happened — the callId must match a
+    // Proof a call actually happened, the callId must match a
     // real invite row created by this user (createCallInvite). Without
     // this, any DM member could fabricate Missed/Completed/Failed
     // entries with arbitrary durations. Terminal status is NOT
@@ -3174,9 +3172,9 @@ export const postCallMessage = createServerFn({ method: "POST" })
     // the row may still read "ringing" when this post lands — the
     // invite's EXISTENCE + caller match is the proof a call was made.
     // Fail open ONLY when the table itself is missing (pre-SQL state),
-    // matching C4's tableMissing pattern — the call still happened.
+    // matching the tableMissing pattern, the call still happened.
     //
-    // Audit-2 M2: the proof was caller-only. It now also binds the
+    // The proof was caller-only. It now also binds the
     // invite to THIS DM (callee = the room's other member), to the
     // claimed call type, and to a sane freshness window — a week-old
     // invite, or an invite for a call with user W, no longer "proves"
@@ -3202,7 +3200,7 @@ export const postCallMessage = createServerFn({ method: "POST" })
       if (invite.caller_id !== userId) {
         throw new Error("This call entry does not belong to you.");
       }
-      // M2: the invite's callee must be THIS DM's other member.
+      // The invite's callee must be THIS DM's other member.
       const { data: members } = await supabaseAdmin
         .from("room_members")
         .select("user_id")
@@ -3211,18 +3209,18 @@ export const postCallMessage = createServerFn({ method: "POST" })
       if (!other || invite.callee_id !== other.user_id) {
         throw new Error("This call was not with this chat.");
       }
-      // M2: the invite's type must match the claimed entry type.
+      // The invite's type must match the claimed entry type.
       if (invite.type !== data.type) {
         throw new Error("Call type does not match the call.");
       }
-      // M2: freshness — the invite must be from the last 24h. A
+      // Freshness, the invite must be from the last 24h. A
       // week-old invite must not "prove" an entry today.
       const inviteAgeMs = Date.now() - new Date(invite.created_at).getTime();
       if (inviteAgeMs > 24 * 3600 * 1000) {
         throw new Error("This call is too old to post an entry for.");
       }
-      // M2: status/duration consistency against the invite's state.
-      // Audit-2 M40: "cancelled" is allowed from "ringing" (the
+      // Status/duration consistency against the invite's state.
+      // "cancelled" is allowed from "ringing" (the
       // caller's end-report may have failed to land) and from
       // "ended" (the normal path: endCall reports "ended" first).
       // A cancelled call never connected, so its duration is 0.
@@ -3259,8 +3257,8 @@ export const postCallMessage = createServerFn({ method: "POST" })
       status: data.status,
       duration: data.durationSeconds,
     });
-    // Audit-2 M2: one call entry per callId — enforced by the partial
-    // unique index on messages.call_id (§M2 SQL). A duplicate post for
+    // One call entry per callId, enforced by the partial
+    // unique index on messages.call_id. A duplicate post for
     // the same callId hits 23505 and is rejected (the old 5s throttle
     // above stays as a spam guard). Pre-SQL (column missing -> 42703)
     // the insert is retried without call_id — dedupe unenforced, same
@@ -3284,14 +3282,14 @@ export const postCallMessage = createServerFn({ method: "POST" })
 
     // Only a missed call pings the callee — they need to know they missed
     // one. Completed/declined/failed need no post-call notification.
-    // Audit-2 M40: a CANCELLED call pings nobody — the caller
+    // A CANCELLED call pings nobody, the caller
     // deliberately aborted it, so a "missed call" push would be a lie.
     if (data.status === "missed") {
       await notifyNewMessage(
         data.roomId,
         userId,
         `📞 Missed ${data.type} call`,
-        300, // H34: 5-min TTL — a missed-call ping delivered hours later is stale.
+        300, // 5-min TTL, a missed-call ping delivered hours later is stale.
       ).catch(() => undefined);
     }
     return { ok: true };
@@ -3308,7 +3306,7 @@ export const postCallMessage = createServerFn({ method: "POST" })
 export const getPendingInvites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    // H27: sweep dead invite rows (best-effort) — the table would
+    // Sweep dead invite rows (best-effort), the table would
     // otherwise grow by one row per call forever.
     await cleanupStaleCallInvites();
     const { data, error } = await supabaseAdmin
@@ -3319,7 +3317,7 @@ export const getPendingInvites = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(3);
     if (error || !data) return { invites: [] };
-    // Audit-4 M10: same boundary as getCallInvite (fresh iff
+    // Same boundary as getCallInvite (fresh iff
     // age <= freshness) — the two fns used opposite strictness
     // at exactly the freshness boundary.
     const fresh = data.filter(
@@ -3331,14 +3329,14 @@ export const getPendingInvites = createServerFn({ method: "GET" })
         from: i.caller_id,
         fromName: i.caller_name,
         type: i.type as "voice" | "video",
-        // Audit-2 C1: per-call HMAC secret (see getCallInvite).
+        // Per-call HMAC secret (see getCallInvite).
         secret: (i.secret as string | null) ?? null,
       })),
     };
   });
 
 /**
- * Audit-2 M74: the server's runtime Supabase identity — PUBLIC values
+ * The server's runtime Supabase identity, PUBLIC values
  * only (URL host + project ref), deliberately UNAUTHENTICATED. An
  * authenticated health fn cannot report cross-project drift: the
  * auth middleware validates the token against the SERVER's project,
@@ -3348,7 +3346,7 @@ export const getPendingInvites = createServerFn({ method: "GET" })
  * the project ref is already baked into the client bundle.
  */
 /**
- * Audit-4 L44: the DB clock that writes `last_seen_at` — NOT the
+ * The DB clock that writes `last_seen_at`, NOT the
  * app server's clock. The old code returned the TanStack/Worker
  * `Date.now()`, and if the app-server clock differed from
  * Supabase's, the skew correction was off by the difference.
@@ -3361,12 +3359,12 @@ export const getPendingInvites = createServerFn({ method: "GET" })
  * absent/unparseable, or the fetch fails. Never throws: the
  * drift check must work even when the service key is missing.
  */
-// Audit-6 B-I3: 10s cache for the DB-clock fetch (see dbNowMs).
+// 10s cache for the DB-clock fetch (see dbNowMs).
 let dbNowCache: { value: number; fetchedAt: number } | null = null;
 const DB_NOW_CACHE_MS = 10_000;
 
 async function dbNowMs(supabaseUrl: string | null): Promise<number> {
-  // Audit-6 B-I3: getServerSupabaseConfig is unauthenticated and
+  // GetServerSupabaseConfig is unauthenticated and
   // runs on every app load; an uncached live fetch made it a 1:1
   // request-amplification proxy to the project's REST API. A cache
   // hit advances the stamped server time by the elapsed client
@@ -3401,10 +3399,10 @@ export const getServerSupabaseConfig = createServerFn({ method: "GET" }).handler
   } catch {
     urlHost = null;
   }
-  // Audit-2 L69: the server's wall clock — the client compares it
+  // The server's wall clock, the client compares it
   // against its own clock to correct presence staleness (see
   // setClockSkew in presence.ts).
-  // Audit-4 L44: the DB clock (dbNowMs), not the app-server clock.
+  // The DB clock (dbNowMs), not the app-server clock.
   return {
     supabaseUrlHost: urlHost,
     projectRef: supabaseProjectRef(url),
@@ -3413,7 +3411,7 @@ export const getServerSupabaseConfig = createServerFn({ method: "GET" }).handler
 });
 
 /**
- * M29: one-time setup-health check. The pending SQL (calls,
+ * One-time setup-health check. The pending SQL (calls,
  * call_invites, typing_status tables; message_type 'call') is required
  * for call history, closed-app pickup, typing indicators, and call
  * chat entries — but every consumer fails open (pre-SQL state), so
@@ -3426,7 +3424,7 @@ export const getServerSupabaseConfig = createServerFn({ method: "GET" }).handler
 export const getSetupHealth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
-    // Audit-2 L91: the old version returned the missing table/enum
+    // The old version returned the missing table/enum
     // NAMES to any authenticated user (info disclosure — the _app
     // toast printed them). The names now stay server-side (the
     // console.warn below); the client only learns a COUNT + whether
@@ -3442,7 +3440,7 @@ export const getSetupHealth = createServerFn({ method: "GET" })
         // Enum probe: filtering messages by type 'call' errors with
         // "invalid input value for enum" if the 'call' value is missing.
         supabaseAdmin.from("messages").select("*").eq("type", "call").limit(1),
-        // Audit-2 H4: rate_limits table (join rate limiting).
+        // Rate_limits table (join rate limiting).
         supabaseAdmin.from("rate_limits").select("*").limit(1),
       ]);
       const names: string[] = [];
@@ -3483,7 +3481,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       amr?: Array<{ method?: unknown; timestamp?: unknown }>;
     };
     const amr = Array.isArray(claims?.amr) ? claims.amr : [];
-    // Audit-3 A8-N28: the age check needs a LOWER bound too — a
+    // The age check needs a LOWER bound too, a
     // future timestamp (issuer/server clock skew) yields a negative
     // age that used to pass. Require 0 <= age < 600.
     const freshOtp = amr.some((a) => {
@@ -3497,7 +3495,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       );
     }
 
-    // Audit-2 M3: DELETE FIRST, cleanup after. The old code deleted
+    // DELETE FIRST, cleanup after. The old code deleted
     // profile / memberships / push rows BEFORE deleteUser — if
     // deleteUser then failed, the account survived with its data
     // gone (irreversible). Now:
@@ -3513,51 +3511,51 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     // push_subscriptions, calls, call_invites, user_roles;
     // rooms.created_by is SET NULL. tokens.used_by is ALSO SET NULL —
     // which is why the consumed-token revoke below runs BEFORE
-    // deleteUser (Audit-3 A2-N4): after the delete the tokens are
+    // deleteUser: after the delete the tokens are
     // unidentifiable and a consumed one-time token would resurrect
     // (used_by NULL → redeemable again). The old manual
     // deletes are deleted: they added risk (wrong order) without
     // safety, and MISSED message_reactions + read_receipts (both
     // cascade-covered anyway).
     //
-    // CORRECTION (audit missed this; the old dialog copy was wrong):
+    // CORRECTION (the old dialog copy was wrong):
     // messages.user_id is ON DELETE CASCADE, so the user's messages
     // — AND replies to them (parent_id CASCADE) — ARE deleted with
     // the account. The old "past messages stay" promise was false.
     // The dialog now says so. Preserving messages (user_id SET NULL
     // + "Deleted user" rendering) is a separate product decision, not
-    // part of M3 — it needs a schema change + NULL-sender handling in
+    // part of, it needs a schema change + NULL-sender handling in
     // every message render path.
     const { data: ownedRooms, error: ownedError } = await supabaseAdmin
       .from("rooms")
       .select("id")
       .eq("created_by", userId);
-    // Audit-4 L63: FAIL CLOSED — the old `?? []` silently skipped
+    // FAIL CLOSED, the old `?? []` silently skipped
     // the ownership transfer below on a transient read failure
     // (rooms left created_by=NULL; the oldest-member fallback
     // mitigates, but the transfer is the contract). A failed
-    // pre-delete read aborts BEFORE deleteUser (M3 ordering:
+    // pre-delete read aborts BEFORE deleteUser (ordering:
     // nothing has changed, retry is safe), never silently
     // degrades the cleanup.
     if (ownedError) throw dbErr(ownedError, "Could not delete your account — please try again.");
     const ownedRoomIds = (ownedRooms ?? []).map((r) => r.id);
-    // Audit-3 A4-N2 (part b): record EVERY room the user is a member
-    // of (read-only, M3-compatible) — after deleteUser the membership
+    // Record EVERY room the user is a member
+    // of (read-only), after deleteUser the membership
     // rows cascade away, and rooms the user just emptied would
     // otherwise stay as inaccessible 0-member orphans. The cleanup
-    // below deletes exactly those (M65 rule), so no memberless room
+    // below deletes exactly those, so no memberless room
     // survives an account deletion.
     const { data: memberRooms, error: memberError } = await supabaseAdmin
       .from("room_members")
       .select("room_id")
       .eq("user_id", userId);
-    // Audit-4 L63: FAIL CLOSED, same as ownedRooms above — the old
+    // FAIL CLOSED, same as ownedRooms above, the old
     // `?? []` silently skipped the orphan-room cleanup below on a
     // transient read failure, leaving 0-member rooms nobody can
     // ever open. Abort before deleteUser; retry is safe.
     if (memberError) throw dbErr(memberError, "Could not delete your account — please try again.");
     const memberRoomIds = (memberRooms ?? []).map((r) => r.room_id);
-    // Audit-3 A8-N24: capture attachment paths BEFORE deleteUser.
+    // Capture attachment paths BEFORE deleteUser.
     // The orphan-room cleanup below runs after the delete, by which
     // time the deleter's messages have cascade-deleted — re-listing
     // then returns [] and the orphan room's files would leak in
@@ -3573,7 +3571,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       );
     }
 
-    // (Invite tokens removed 2026-10-20: the Audit-3 A2-N4 pre-delete
+    // (Invite tokens removed 2026-10-20: the pre-delete
     // token revoke that used to live here is gone with the system it
     // protected — the tokens table is dropped by
     // vibetalk-remove-invite-tokens.sql.)
@@ -3600,7 +3598,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     // remaining member (same rule as leave-time transfer). A room
     // with no remaining members keeps created_by NULL (SET NULL by
     // the delete) and is removed by the orphan-room cleanup below
-    // (M65 rule) — it is never left as a memberless orphan.
+    // (rule), it is never left as a memberless orphan.
     for (const roomId of ownedRoomIds) {
       await attempt("room ownership transfer", async () => {
         const { data: next } = await supabaseAdmin
@@ -3616,12 +3614,12 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
         return supabaseAdmin.from("rooms").update({ created_by: next.user_id }).eq("id", roomId);
       });
     }
-    // Audit-3 A4-N2 (part b): delete rooms this account just emptied.
-    // leaveChat/removeRoomMember already apply the M65 rule (count 0
+    // (part b): delete rooms this account just emptied.
+    // leaveChat/removeRoomMember already apply the rule (count 0
     // -> delete), but deleteMyAccount never did — a last-member
     // account deletion left a 0-member room nobody can ever open
-    // (member-filtered queries) and, before part (a), any user could
-    // delete it via the self-remove path. A4-N1 discipline: a failed
+    // (member-filtered queries) and, before part, any user could
+    // delete it via the self-remove path. Discipline: a failed
     // count query NEVER deletes (throw, don't treat null as 0).
     // Per-room failures are collected so one bad room doesn't skip
     // the rest; the label lands in cleanupFailures for the client.
@@ -3635,7 +3633,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
             .eq("room_id", roomId);
           if (countError) throw dbErr(countError, "Could not delete your account — please try again.");
           if ((count ?? 0) !== 0) continue;
-          // Audit-3 A8-N24: use the PRE-delete capture — the
+          // Use the PRE-delete capture, the
           // messages table no longer holds these paths (cascade).
           const paths = prePathsByRoom.get(roomId) ?? [];
           await supabaseAdmin.from("rooms").delete().eq("id", roomId);
@@ -3656,7 +3654,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     // deleted — they belong to shared conversations (the dialog
     // promises sent files stay), and deleting them would break other
     // members' messages that reference those files.
-    // M3: PAGINATE — the old single page (limit 100) left 100+
+    // PAGINATE, the old single page (limit 100) left 100+
     // avatar files orphaned. Loop the FIRST page until empty (no
     // offset: each iteration removes a page, so the list shrinks).
     await attempt("avatar files", async () => {

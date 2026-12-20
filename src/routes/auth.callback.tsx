@@ -11,7 +11,7 @@ import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 
 export const Route = createFileRoute("/auth/callback")({
   component: AuthCallback,
-  // Audit-4 L80: validate the Supabase email-link search keys
+  // Validate the Supabase email-link search keys
   // (code / error / error_description / type).
   // All-optional return type (see index.tsx): the keys are
   // genuinely absent from the URL when unused.
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/auth/callback")({
 });
 
 /**
- * Audit-3 A2-N1 (fail-closed): is this session provably the product of a
+ * (fail-closed): is this session provably the product of a
  * SIGNUP / INVITE verification exchange? A PKCE `code` carries no type —
  * Supabase usually does NOT forward ?type= on the redirect, so
  * exchangeCodeForSession converts ANY valid code (signup, invite,
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/auth/callback")({
  *     here any change history proves the exchange is not a
  *     signup/invite one.) Email-change exchanges are NOT rejected
  *     by the page — they are accepted by the sibling
- *     `isEmailChangeSession` (Audit-3 A2-N5); the two predicates are
+ * `isEmailChangeSession`; the two predicates are
  *     mutually exclusive and partition code types between them.
  *  2. Recovery code -> the exchange never freshly confirms the email
  *     (recovery doesn't confirm), so email_confirmed_at is old/null.
@@ -87,7 +87,7 @@ function isVerificationSession(session: Session | null): boolean {
   // forged tokens) fails closed.
   if (!user.email_confirmed_at) return false;
   const confirmedAt = new Date(user.email_confirmed_at).getTime();
-  // Audit-4 L1: lower bound — a token issued LONG BEFORE the
+  // Lower bound, a token issued LONG BEFORE the
   // confirmation (negative diff) must not pass. Same GoTrue clock
   // stamps both values, so -60s covers clock weirdness (mirrors
   // reset-password's isRecoverySession skew tolerance); anything
@@ -97,7 +97,7 @@ function isVerificationSession(session: Session | null): boolean {
 }
 
 /**
- * Audit-3 A2-N5: is this session provably the product of an
+ * Is this session provably the product of an
  * EMAIL-CHANGE confirmation exchange? The sibling of
  * `isVerificationSession` — the two predicates are mutually exclusive
  * (verification requires `email_change_sent_at === null`, this one
@@ -145,10 +145,10 @@ function isEmailChangeSession(session: Session | null): boolean {
  * local clear, VERIFIED via getSession. Returns TWO signals —
  * call sites must pick the one they need:
  * - `revoked`: the GLOBAL revoke succeeded (other devices signed
- *   out). The M7 post-reset toast branches on this.
+ * out). The post-reset toast branches on this.
  * - `cleared`: NO session remains in THIS browser's storage
  *   (verified). The provenance-rejection sites branch on this.
- * Audit-4 L8: the old version returned a single boolean ("global
+ * The old version returned a single boolean ("global
  * revoke succeeded") and the provenance call sites IGNORED it — if
  * global + local both failed, the minted session survived in
  * storage and the link-opener could still reach /rooms behind the
@@ -187,17 +187,17 @@ function AuthCallback() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<"working" | "ok" | "error">("working");
   const [message, setMessage] = useState("");
-  // Audit-3 A2-N5: which accepted flow landed here — the success view
+  // Which accepted flow landed here, the success view
   // says "Email updated!" for a change, "Email verified!" otherwise.
   const [flow, setFlow] = useState<"verified" | "email-change">("verified");
-  // Audit-2 L21: the error view was a dead end (only "Go to login").
+  // The error view was a dead end (only "Go to login").
   // An expired link now offers a resend right here — the same
   // guarded, neutral, cooldown-gated resend as /login's onResend
-  // (L16 guard, M11 neutral message: no account oracle).
+  // (guard, neutral message: no account oracle).
   const [resendEmail, setResendEmail] = useState("");
   const [resendBusy, setResendBusy] = useState(false);
   const resendCooldown = useResendCooldown(60);
-  // Audit-6 A6-INFO-3: once the exchange settles (either way),
+  // Once the exchange settles (either way),
   // scrub the single-use credentials (?code= / hash access+refresh
   // tokens) out of the URL — INFO-6 covered /reset-password; this
   // page kept them in the address bar + history indefinitely, and
@@ -212,7 +212,7 @@ function AuthCallback() {
   const RESEND_NEUTRAL =
     "If this email has an unverified account, a verification link is on its way.";
   const onResend = async () => {
-    // Audit-3 A2-N8: handler-level cooldown gate (see login.tsx).
+    // Handler-level cooldown gate (see login.tsx).
     if (resendCooldown.coolingDown) return;
     const trimmedEmail = resendEmail.trim();
     if (!trimmedEmail) {
@@ -223,7 +223,7 @@ function AuthCallback() {
       toast.error("Enter a valid email address.");
       return;
     }
-    // Audit-6 A6-LOW-1: this was the 6th resend handler and the one
+    // This was the 6th resend handler and the one
     // the INFO-7 ref-gate missed — the state gate above reads stale
     // state within a tick, so a same-tick double-invoke fired two
     // resends. Reserve via the ref-backed gate like the other five.
@@ -252,26 +252,26 @@ function AuthCallback() {
   };
 
   useEffect(() => {
-    // M89: the delayed /rooms navigation is a timer — store its id
+    // The delayed /rooms navigation is a timer, store its id
     // and clear it on unmount, so a user who navigates away inside
     // the 1.2s window doesn't get yanked back by a stale timer.
     let timer: ReturnType<typeof setTimeout> | undefined;
     (async () => {
       try {
         const params = new URLSearchParams(window.location.search);
-        // M49: Supabase redirects REJECTED links with
+        // Supabase redirects REJECTED links with
         // ?error=access_denied&error_description=… (and no code).
         // Surface the real, actionable reason (expired / already used)
         // instead of a generic "no code found".
         const linkError = params.get("error");
         if (linkError) {
           const desc = params.get("error_description");
-          // Audit-2 L22: map the URL-derived description to the
+          // Map the URL-derived description to the
           // allowlist — never reflect attacker text (and never
           // interpolate the raw error code either).
           throw new Error(safeLinkErrorMessage(desc, "verify"));
         }
-        // M92: don't exchange a code meant for another flow. A
+        // Don't exchange a code meant for another flow. A
         // recovery code opened here used to mint a session and land
         // in /rooms WITHOUT a password change. Supabase may forward
         // ?type=… on the PKCE redirect (usually it doesn't — the
@@ -286,8 +286,8 @@ function AuthCallback() {
         }
         const code = params.get("code");
         if (!code) {
-          // M50: only show success for a session that PROVABLY came
-          // from a verification link in THIS page load (H17 pattern).
+          // Only show success for a session that PROVABLY came
+          // from a verification link in THIS page load.
           // The hash must carry an access_token — that is the proof
           // the session was established from the email link, not from
           // a pre-existing login. A plain getSession() fallback is
@@ -295,7 +295,7 @@ function AuthCallback() {
           // in shows a false "Email verified!" with no link clicked
           // and no code exchanged.
           const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-          // M92: a recovery hash (type=recovery) belongs on
+          // A recovery hash (type=recovery) belongs on
           // /reset-password, not here — redirect it there intact.
           if (hash.get("type") === "recovery") {
             window.location.replace(
@@ -303,7 +303,7 @@ function AuthCallback() {
             );
             return;
           }
-          // Audit-2 H3: the OLD code treated hash presence + ANY
+          // The OLD code treated hash presence + ANY
           // getSession() result as proof — a fake hash + a pre-existing
           // session showed a false "Email verified!". Same fix as
           // /reset-password: setSession() validates the hash's tokens
@@ -323,15 +323,15 @@ function AuthCallback() {
             if (setErr || !data.session) {
               throw new Error("Invalid or expired verification link.");
             }
-            // Audit-3 A2-N1: provenance check — a recovery / email-change
+            // Provenance check, a recovery / email-change
             // hash must not mint a session here. On rejection, destroy
             // the minted session (stealth-session kill) and show a
-            // generic error (no code-type oracle). Audit-3 A2-N5: an
+            // generic error (no code-type oracle). An
             // email-change exchange IS accepted, via
             // isEmailChangeSession — the two predicates partition.
             const emailChanged = isEmailChangeSession(data.session);
             if (!isVerificationSession(data.session) && !emailChanged) {
-              // Audit-4 L8: honor destroySession's result — if the
+              // Honor destroySession's result, if the
               // minted session survived, say so (the generic error
               // alone would hide that /rooms is still reachable).
               const { cleared: destroyed } = await destroySession();
@@ -344,7 +344,7 @@ function AuthCallback() {
             setFlow(emailChanged ? "email-change" : "verified");
             scrubCallbackUrl();
             setStatus("ok");
-            // Audit-2 H1: a flagged session (invite-redeem account that
+            // A flagged session (invite-redeem account that
             // hasn't set a password yet) goes to /set-password, not
             // /rooms — the account has no usable password until setup.
             const dest =
@@ -359,13 +359,13 @@ function AuthCallback() {
         }
         const { data: exchanged, error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) throw error;
-        // Audit-3 A2-N1: provenance check (same as the hash path above).
+        // Provenance check (same as the hash path above).
         // A recovery code opened here used to mint a session with no
         // password change; now the minted session is destroyed.
-        // Audit-3 A2-N5: email-change accepted via isEmailChangeSession.
+        // Email-change accepted via isEmailChangeSession.
         const emailChanged = isEmailChangeSession(exchanged?.session ?? null);
         if (!isVerificationSession(exchanged?.session ?? null) && !emailChanged) {
-          // Audit-4 L8: honor destroySession's result (see hash path).
+          // Honor destroySession's result (see hash path).
           const { cleared: destroyed } = await destroySession();
           throw new Error(
             destroyed
@@ -376,7 +376,7 @@ function AuthCallback() {
         setFlow(emailChanged ? "email-change" : "verified");
         scrubCallbackUrl();
         setStatus("ok");
-        // Audit-2 H1: same flagged-session routing as the hash path.
+        // Same flagged-session routing as the hash path.
         const dest =
           (exchanged?.session?.user.user_metadata as Record<string, unknown> | null)
             ?.password_setup_pending === true
@@ -388,7 +388,7 @@ function AuthCallback() {
         setStatus("error");
         const raw =
           err instanceof Error ? err.message : "Verification failed. The link may have expired.";
-        // M51: a PKCE verifier error means the link was opened on a
+        // A PKCE verifier error means the link was opened on a
         // different device/browser than the signup — explain + remedy.
         setMessage(pkceDeviceMismatchMessage(raw, "verify") ?? raw);
       }

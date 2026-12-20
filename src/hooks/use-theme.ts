@@ -11,7 +11,7 @@ function readInitialTheme(): Theme {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-// Single module-level theme store (H21). Previously every useTheme()
+// Single module-level theme store. Previously every useTheme()
 // call owned its own useState("dark") — three live instances (AppShell,
 // ProfilePage, MobileYou) drifted apart: toggling in Profile/You left
 // AppShell's Sun/Moon icon stale until remount, and each instance's
@@ -28,7 +28,7 @@ function applyTheme(theme: Theme) {
   currentTheme = theme;
   if (typeof document !== "undefined") {
     document.documentElement.classList.toggle("dark", theme === "dark");
-    // Audit-3 A3-07: keep colorScheme in sync with the class (the boot
+    // Keep colorScheme in sync with the class (the boot
     // script sets it once; without this, scrollbars/form controls keep
     // the pre-toggle scheme until reload).
     document.documentElement.style.colorScheme = theme;

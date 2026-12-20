@@ -1,7 +1,7 @@
-// Audit-3 A3-N1/N2: fail the build if the security-header set drifts
+// Fail the build if the security-header set drifts
 // between its three surfaces — `src/lib/security-headers.ts` (the
 // Cloudflare Worker path), `vercel.json` `headers` (the Vercel path),
-// and `public/_headers` (Cloudflare static assets). The A3-N1/N2 bug
+// and `public/_headers` (Cloudflare static assets). The bug
 // was exactly this kind of drift: the policy existed in files that
 // never reached the served responses. One policy, three deliveries,
 // zero silent divergence.
@@ -13,8 +13,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Audit-6 F-LOW-1: the default root is the PROJECT ROOT (this
-// script's parent dir), not the caller's cwd — the LOW-11 flaw
+// The default root is the PROJECT ROOT (this
+// script's parent dir), not the caller's cwd, the flaw
 // class. An explicit argv root is honored verbatim.
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 if (!existsSync(join(projectRoot, "package.json"))) {
@@ -32,7 +32,7 @@ function fail(msg) {
 }
 
 /**
- * Audit-6 F-INFO-1: surface reads used to be bare readFileSync —
+ * Surface reads used to be bare readFileSync,
  * a missing input died with a raw ENOENT stack instead of this
  * script's clean FAIL style (still fail-closed, just legible,
  * matching the pin scripts' FATAL lines).
@@ -85,13 +85,13 @@ if (
 }
 
 // --- 2. server.ts must actually use the canonical set ---
-// Audit-4 M32: the old check was two String.includes — a bare
+// The old check was two String.includes, a bare
 // DISCARDED call `withSecurityHeaders(response, request); return
 // response;` passed it, the build succeeded, and Cloudflare SSR
 // shipped ZERO headers (withSecurityHeaders is pure: it returns a
 // NEW Response, it never mutates the input). A comment or string
 // literal mentioning the call would pass it too. So: strip
-// comments + string literals, then require (a) a real import
+// comments + string literals, then require a real import
 // binding, (b) at least one VALUE-USED call (`return ...` or
 // assignment), and (c) NO other occurrence of the identifier —
 // any bare/discarded/callback-passed call fails the build.
@@ -239,7 +239,7 @@ if (!catchAll || !catchAll.headers) {
   fail('vercel.json: missing the "/(.*)" headers entry');
   process.exit(1);
 }
-// Audit-4 L73: pin the EXACT entry set — the old check only
+// Pin the EXACT entry set, the old check only
 // required headers[0] to be /sw.js + a /(.*) entry to exist, so
 // an EXTRA entry passed and pin-vercel-headers blindly emitted it
 // (a third route could carry weakening headers). /(.*) must be
@@ -264,7 +264,7 @@ for (const rawLine of headersText.split("\n")) {
   const line = rawLine.trim();
   if (!line || line.startsWith("#")) continue;
   if (line.startsWith("/") && !line.includes(":")) {
-    // Audit-4 L77: the parser used to `blocks.set(current, [])`
+    // The parser used to `blocks.set(current, [])`
     // unconditionally — a duplicate block header SILENTLY
     // collapsed to the last block's entries. A duplicate /*
     // with DIFFERENT values would have passed the guard while
@@ -297,7 +297,7 @@ const swBlock = blocks.get("/sw.js") ?? [];
 if (!swBlock.some(([k, v]) => k.toLowerCase() === "cache-control" && v === "no-cache")) {
   fail("public/_headers: /sw.js block must set cache-control: no-cache (audit-2 M58)");
 }
-// Audit-4 L73: the old check parsed /* + /sw.js only, so a
+// The old check parsed /* + /sw.js only, so a
 // weakening header added to /assets/* passed silently (Cloudflare
 // Pages lets a more-specific path override /* for the same header
 // name). Pin the EXACT block set + the non-security blocks'

@@ -1,5 +1,5 @@
 /**
- * M106: message-body size limits, shared by client (pre-send envelope
+ * Message-body size limits, shared by client (pre-send envelope
  * check) and server (zod backstop) so the two can never drift apart.
  *
  * The server caps stored bodies at 20_000 chars. A plaintext message

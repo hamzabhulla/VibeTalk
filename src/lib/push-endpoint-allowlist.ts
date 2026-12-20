@@ -1,5 +1,5 @@
 /**
- * Audit-2 M48: Web Push endpoint + key validation (shared by the save
+ * Web Push endpoint + key validation (shared by the save
  * path in push.functions.ts and the send path in
  * webpush-send.server.ts). Pure — no Node APIs, so both server files
  * can import it at top level.
@@ -30,7 +30,7 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
     return false;
   }
   if (url.protocol !== "https:") return false;
-  // Audit-6 E-N4: an endpoint with embedded credentials
+  // An endpoint with embedded credentials
   // (https://user:pass@host/…) was accepted and stored verbatim.
   // No real push service uses userinfo; reject it rather than
   // persisting someone else's credentials in the subscriptions

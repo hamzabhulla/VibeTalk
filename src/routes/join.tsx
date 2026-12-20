@@ -10,7 +10,7 @@ import { AuthShell, IconArrow, IconMail, IconPerson } from "@/components/auth-sh
 
 export const Route = createFileRoute("/join")({
   component: JoinPage,
-  // Audit-3 A3-06: accept the same ?next= return-to param as
+  // Accept the same ?next= return-to param as
   // /login and /register, and pass it back through the login links
   // below (the /login → /join → /login detour used to drop it).
   validateSearch: (search: Record<string, unknown>): { next?: string } => ({
@@ -37,17 +37,17 @@ function JoinPage() {
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
-  // Audit-2 M10: the old code claimed "sent" before anything was
+  // The old code claimed "sent" before anything was
   // sent. `emailSent` only means "signup done, on the verify step" —
   // track the actual resend outcome separately so the copy claims
   // "sent" only after a resend SUCCEEDS (failures toast an error
   // and stay in the not-sent state).
   const [resendSent, setResendSent] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
-  // M62: resend cooldown (60s).
+  // Resend cooldown (60s).
   const resendCooldown = useResendCooldown(60);
 
-  // M40: signed-in users must not create a NEW account from inside
+  // Signed-in users must not create a NEW account from inside
   // a session (it would create a second account by confusion). Same
   // session redirect as /login and /register.
   useEffect(() => {
@@ -56,7 +56,7 @@ function JoinPage() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Audit-2 L14: register (M52) rejects whitespace-only names instantly;
+    // Register rejects whitespace-only names instantly;
     // join sent the raw name and left the failure to the server zod.
     const trimmedName = displayName.trim();
     if (!trimmedName) {
@@ -65,18 +65,18 @@ function JoinPage() {
     }
     setBusy(true);
     try {
-      // M56: trim — server zod .email() rejects surrounding whitespace.
-      // Audit-2 H1: NO password is collected here. The server creates
+      // Trim, server zod .email() rejects surrounding whitespace.
+      // NO password is collected here. The server creates
       // the account with a random password (a self-chosen password +
       // a clicked verification link = account pre-hijack). The owner
       // sets their password after verifying (/set-password).
       await signup({ data: { email: email.trim(), displayName: trimmedName } });
-      // Audit-2 H1: NO auto-resend. The old code sent the verification
+      // NO auto-resend. The old code sent the verification
       // email immediately, so a signup using a VICTIM's email got the
       // app itself to spam the victim with the "verify" link that
       // completes the hijack. The user taps Send below when ready.
       // (A determined attacker can still resend via Supabase's public
-      // API — but post-H1 the password is random, so a clicked link
+      // API, but the password is random, so a clicked link
       // yields no login for them.)
       setEmailSent(true);
       setResendSent(false);
@@ -88,7 +88,7 @@ function JoinPage() {
     }
   };
 
-  // Audit-3 A2-N2: neutral resend (same as /login + /auth/callback) —
+  // Neutral resend (same as /login + /auth/callback),
   // GoTrue's resend distinguishes a confirmed account (error) from an
   // unconfirmed one (success); toasting the raw error was a
   // confirmed-account enumeration oracle. Every non-transport outcome
@@ -99,9 +99,9 @@ function JoinPage() {
   const RESEND_NEUTRAL =
     "If this email has an unverified account, a verification link is on its way.";
   const onResend = async () => {
-    // Audit-3 A2-N8: handler-level cooldown gate (see login.tsx).
+    // Handler-level cooldown gate (see login.tsx).
     if (resendCooldown.coolingDown) return;
-    // Audit-4 L4: L16 email guard (same as login's onResend) — an
+    // Email guard (same as login's onResend), an
     // empty/invalid email burned a Supabase call + a cooldown and
     // showed the neutral "on its way" toast for a link never sent.
     const trimmedEmail = email.trim();
@@ -116,7 +116,7 @@ function JoinPage() {
     if (!resendCooldown.tryReserve()) return;
     setResendBusy(true);
     try {
-      // Audit-2 M9: emailRedirectTo — without it the verification link
+      // EmailRedirectTo, without it the verification link
       // goes to the dashboard Site URL (standing issue: still
       // localhost), breaking join on any host. Same as register/login.
       const { error } = await supabase.auth.resend({
@@ -142,7 +142,7 @@ function JoinPage() {
     }
   };
 
-  // Audit-2 L28: never flash the form to a logged-in user. While
+  // Never flash the form to a logged-in user. While
   // the session is still loading a hard navigate here showed the
   // full form for a beat before the redirect fired; and gating on
   // `loading` alone would still flash one frame after load (the
@@ -162,11 +162,11 @@ function JoinPage() {
       <AuthShell
         heading={resendSent ? "Check your inbox" : "Verify your email"}
         subheading={
-          // Audit-4 L4: same M61 copy fix as /register — "We sent"
+          // Same copy fix as /register, "We sent"
           // promised delivery the app can't guarantee (GoTrue
           // returns success for duplicates too, and a misconfigured
           // SMTP sends nothing). The resendSent flip itself stays:
-          // A2-N2 requires it for confirmed/unconfirmed/nonexistent
+          // Requires it for confirmed/unconfirmed/nonexistent
           // alike (the view must not distinguish them).
           resendSent
             ? `A verification link is on its way to ${email}. After verifying, you'll set your password, then log in.`

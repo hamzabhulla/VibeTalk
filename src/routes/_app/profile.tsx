@@ -47,7 +47,7 @@ import { usePushHealFailure, clearPushHealFailure } from "@/lib/push-heal";
 
 export const Route = createFileRoute("/_app/profile")({
   component: ProfilePage,
-  // Audit-4 L80: this route consumes no search keys.
+  // This route consumes no search keys.
   validateSearch: () => ({}),
   head: () => ({
     meta: [
@@ -61,12 +61,12 @@ export const Route = createFileRoute("/_app/profile")({
 });
 
 function ProfilePage() {
-  // H44: the wrapper runs NO queries/effects. The desktop-only
+  // The wrapper runs NO queries/effects. The desktop-only
   // ["me"], ["push-setup"] queries + device-check effect live in
   // DesktopProfile, so mobile doesn't run them (MobileYou has its own
   // ["me"] query + useTheme).
   const isDesktop = useIsDesktop();
-  // Audit-2 M17: breakpoint unknown (SSR / pre-hydration) — render a
+  // Breakpoint unknown (SSR / pre-hydration), render a
   // query-free placeholder, not a branch (the server renders the
   // same tree, so there is no hydration mismatch).
   if (isDesktop === null) {
@@ -90,7 +90,7 @@ function DesktopProfile() {
   const getProfile = useServerFn(getMe);
   const update = useServerFn(updateProfile);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // M94: in-app credential rotation.
+  // In-app credential rotation.
   const [credMode, setCredMode] = useState<"password" | "email" | null>(null);
   const [visSaving, setVisSaving] = useState(false);
   const savePush = useServerFn(savePushSubscription);
@@ -103,7 +103,7 @@ function DesktopProfile() {
 
   const [notifOn, setNotifOn] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotifPermission>("default");
-  // M99: self-heal failure, surfaced in the diagnostics below.
+  // Self-heal failure, surfaced in the diagnostics below.
   const healFailure = usePushHealFailure();
 
   // Per-DEVICE status: the account-level count can be >0 from another
@@ -139,7 +139,7 @@ function DesktopProfile() {
 
   const {
     data: pushStatus,
-    // Audit-2 L59: same gap as mobile — a checkPushSetup failure
+    // Same gap as mobile, a checkPushSetup failure
     // rendered nothing; surface it with a retry.
     isError: pushStatusError,
     refetch: refetchPushStatus,
@@ -167,11 +167,11 @@ function DesktopProfile() {
       return;
     }
     if (notifOn) {
-      // M31: don't claim OFF until the server row is verified gone —
+      // Don't claim OFF until the server row is verified gone,
       // a failed delete leaves the row, and the server keeps pushing
       // to a browser whose user turned notifications OFF.
       try {
-        // Audit-4 L22: only attempt the push removal when push is
+        // Only attempt the push removal when push is
         // supported — a browser that never supported push has no
         // row to remove (unsubscribeFromPush throws when
         // unsupported); the OFF claim below is then local-only.
@@ -183,9 +183,9 @@ function DesktopProfile() {
         }
         setNotificationsEnabled(false);
         setNotifOn(false);
-        // M99: notifications off makes a stale heal failure moot.
+        // Notifications off makes a stale heal failure moot.
         clearPushHealFailure();
-        // Audit-4 L40: the removed row must drop out of the
+        // The removed row must drop out of the
         // Registered devices list.
         void qc.invalidateQueries({ queryKey: ["my-push-subscriptions"] });
       } catch {
@@ -215,9 +215,9 @@ function DesktopProfile() {
         // Re-check device status now that the subscription roundtrip finished.
         setDeviceCheckId((n) => n + 1);
         if (keys) {
-          // M99: manual re-subscribe succeeded — the heal failure is stale.
+          // Manual re-subscribe succeeded, the heal failure is stale.
           clearPushHealFailure();
-          // Audit-4 L40: the newly saved row must appear in the
+          // The newly saved row must appear in the
           // Registered devices list.
           void qc.invalidateQueries({ queryKey: ["my-push-subscriptions"] });
           toast.success("Notifications enabled — you'll be pinged even with the app closed.");
@@ -240,13 +240,13 @@ function DesktopProfile() {
 
   const displayName =
     profile?.display_name ?? user?.user_metadata?.display_name ?? user?.email ?? "You";
-  // M36: derive presence like every other view — the old header
+  // Derive presence like every other view, the old header
   // hardcoded "Member · Online" (and an always-green dot), so the
   // user looked online even with the tab suspended for hours.
   const online = isUserOnline(profile?.last_seen_at);
 
   const onSignOut = async () => {
-    // M47: only navigate on success.
+    // Only navigate on success.
     try {
       await signOut();
       navigate({ to: "/", replace: true });
@@ -255,10 +255,10 @@ function DesktopProfile() {
     }
   };
 
-  // Audit-2 M8: global sign-out — revokes the session on EVERY device
+  // Global sign-out, revokes the session on EVERY device
   // (a copied refresh token dies too) and stops pushes everywhere.
   const onSignOutEverywhere = async () => {
-    // M47: only navigate on success.
+    // Only navigate on success.
     try {
       await signOut({ everywhere: true });
       navigate({ to: "/", replace: true });
@@ -273,7 +273,7 @@ function DesktopProfile() {
   const toggleVisibility = async (next: boolean) => {
     setVisSaving(true);
     try {
-      // H41: send ONLY the field being toggled (partial update).
+      // Send ONLY the field being toggled (partial update).
       const res = await update({
         data: {
           isPublic: next,
@@ -282,7 +282,7 @@ function DesktopProfile() {
       qc.invalidateQueries({ queryKey: ["me"] });
       qc.invalidateQueries({ queryKey: ["users"] });
       toast.success(next ? "Profile is public" : "Profile is private");
-      // Audit-4 H6: surface the warning — the old code discarded the
+      // Surface the warning, the old code discarded the
       // result, so pre-SQL (privacy columns missing) the server
       // returned { ok: true, warning: "privacy settings need
       // vibetalk-profile-privacy.sql..." } and the user still got
@@ -309,7 +309,7 @@ function DesktopProfile() {
   ) => {
     setVisSaving(true);
     try {
-      // H41: send ONLY the section being toggled (partial update) — the
+      // Send ONLY the section being toggled (partial update), the
       // old code re-sent displayName/bio/customStatus with a metadata
       // fallback, overwriting the name if the profile hadn't loaded.
       const sectionPatch: {
@@ -331,7 +331,7 @@ function DesktopProfile() {
     }
   };
 
-  // Audit-2 L70: lock-screen privacy — previews off means
+  // Lock-screen privacy, previews off means
   // notifications show only "New message" (push + in-app).
   const previewsOn = (profile as { show_notification_previews?: boolean } | null)
     ?.show_notification_previews ?? true;
@@ -480,7 +480,7 @@ function DesktopProfile() {
           />
         </div>
         {notifOn && healFailure && !pushHealthy && (
-          // Audit-7 D-I2: this gate lacked !pushHealthy — a STALE
+          // This gate lacked !pushHealthy, a STALE
           // heal failure (recorded earlier, never cleared) rendered
           // under the green "push healthy" banner at the same time.
           <p className="pt-2 text-[11px] leading-5 text-destructive">
@@ -508,7 +508,7 @@ function DesktopProfile() {
                 notifications off and on again.
               </span>
             ) : pushStatus.probeError ? (
-              // Audit-4 L34: the probe failed for a reason OTHER than
+              // The probe failed for a reason OTHER than
               // a missing table (RLS/permission/policy) — don't tell
               // the user to run SQL that cannot help.
               <span className="text-destructive">
@@ -531,7 +531,7 @@ function DesktopProfile() {
             ) : deviceRegistered === null ? (
               <span>Checking this browser's registration…</span>
             ) : null}
-            {/* Audit-7 D-I1: the final else ("Background push active
+            {/* The final else ("Background push active
                 on this device ✓") was unreachable — falling through
                 every branch above means deviceRegistered === true
                 with all checks green, which IS pushHealthy, and this
@@ -550,9 +550,9 @@ function DesktopProfile() {
                 setTesting(true);
                 try {
                   const r = await testPush();
-                  // Audit-2 L71: surface WHICH device failed, not
+                  // Surface WHICH device failed, not
                   // just the count — the server now returns
-                  // per-device results. Audit-4 L25: endpointId
+                  // per-device results. EndpointId
                   // disambiguates devices that share a push host
                   // (two Chrome devices both report fcm.googleapis.com).
                   const failed = (r.results ?? []).filter((d) => !d.ok);
@@ -575,7 +575,7 @@ function DesktopProfile() {
             </Button>
           </div>
         )}
-        {/* Audit-2 L70: lock-screen privacy. */}
+        {/* Lock-screen privacy. */}
         <div className="flex items-center gap-[15px] border-b border-border py-[15px]">
           <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] bg-accent text-accent-foreground dark:bg-secondary dark:text-muted-foreground">
             <Eye className="h-[22px] w-[22px]" />
@@ -597,7 +597,7 @@ function DesktopProfile() {
           />
         </div>
         {(() => {
-          // Audit-2 L45: TURN status surfaced in Preferences — a partial
+          // TURN status surfaced in Preferences, a partial
           // config used to fail calls silently (STUN-only, no clue).
           const turn = getTurnStatus();
           return (
@@ -659,7 +659,7 @@ function DesktopProfile() {
           <Switch
             checked={isPublic}
             onCheckedChange={(v) => void toggleVisibility(v)}
-            // H41: disabled until the profile loads — the toggle's state
+            // Disabled until the profile loads, the toggle's state
             // is unknown before then.
             disabled={visSaving || !profile}
             aria-label="Toggle profile visibility"
@@ -698,7 +698,7 @@ function DesktopProfile() {
               <Switch
                 checked={checked}
                 onCheckedChange={(v) => void toggleSection(key, v)}
-                // H41: disabled until the profile loads.
+                // Disabled until the profile loads.
                 disabled={visSaving || !profile}
                 aria-label={`Toggle ${title} visibility`}
                 className="vt-switch shrink-0"
@@ -709,7 +709,7 @@ function DesktopProfile() {
           </div>
 
           {/* Registered devices — own card (mockup), same gate as
-              before (Audit-4 L40). */}
+              before. */}
           {notifOn && pushStatus?.tableOk && <PushDeviceList variant="desktop" />}
 
           <div className="rounded-[14px] border border-border bg-card p-[22px_24px] shadow-sm">

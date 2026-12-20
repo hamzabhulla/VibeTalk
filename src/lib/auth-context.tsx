@@ -22,7 +22,7 @@ type AuthCtx = {
 
 const Ctx = createContext<AuthCtx | undefined>(undefined);
 
-// Audit-2 M51: multi-tab presence coordination. Each open tab
+// Multi-tab presence coordination. Each open tab
 // registers itself in a localStorage registry (tabId -> last-seen
 // ms) and touches its entry on every heartbeat. On unload a tab
 // unregisters itself FIRST (synchronous) and only marks the user
@@ -35,16 +35,16 @@ const Ctx = createContext<AuthCtx | undefined>(undefined);
 // isn't counted, and the 120s staleness rule stays the authority.
 const PRESENCE_TABS_KEY = "vibetalk-presence-tabs";
 const PRESENCE_TAB_TTL_MS = 120_000;
-// Audit-2 L25: bound for the best-effort offline mark in signOut — a
+// Bound for the best-effort offline mark in signOut, a
 // hung PATCH must never hang sign-out itself (the 120s staleness rule
 // still marks the user offline if the write never lands).
 const OFFLINE_MARK_TIMEOUT_MS = 3000;
 
 /**
- * Audit-5 B5-LOW: how far markOffline backdates presence.last_seen_at.
+ * How far markOffline backdates presence.last_seen_at.
  * Must EXCEED the 120s staleness window (isUserOnline) so the user
  * reads offline immediately, and stay INSIDE presence_write_own's
- * WITH CHECK window (now() - 5 minutes, audit2 §M53 / A8-N12) so
+ * WITH CHECK window (now() - 5 minutes) so
  * RLS admits the write. 150s satisfies both.
  */
 const PRESENCE_OFFLINE_BACKDATE_MS = 150_000;
@@ -112,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const removeAllPush = useServerFn(removeAllPushSubscriptions);
   const checkPush = useServerFn(checkPushEndpoint);
   const [loading, setLoading] = useState(true);
-  // Audit-2 M15: the initial session check can hang or fail transiently.
+  // The initial session check can hang or fail transiently.
   const [authError, setAuthError] = useState<string | null>(null);
   const [authAttempt, setAuthAttempt] = useState(0);
   const retryAuth = () => {
@@ -124,14 +124,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionKnownRef.current = null;
     setAuthAttempt((n) => n + 1);
   };
-  // M15: refs the in-flight check consults so it never clobbers a
+  // Refs the in-flight check consults so it never clobbers a
   // session the subscription already delivered (or resurrects one
   // after a mid-check sign-out — the retry stretches that window to
   // ~10s). sessionKnownRef holds the known session's user id.
   const sessionKnownRef = useRef<string | null>(null);
   const signedOutRef = useRef(false);
 
-  // Audit-2 M52: cache the access token in memory (refreshed on
+  // Cache the access token in memory (refreshed on
   // every session change, including TOKEN_REFRESHED) so unload
   // handlers never need an async getSession() — on unload the page
   // can die before that promise resolves, and the offline PATCH
@@ -142,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ? { token: session.access_token, uid: session.user.id }
       : null;
   }, [session]);
-  // Audit-2 M52: double-fire guard — beforeunload + pagehide both
+  // Double-fire guard, beforeunload + pagehide both
   // fire on one close; the offline PATCH must go out exactly once.
   const offlineSentRef = useRef(false);
   useEffect(() => {
@@ -163,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    // Audit-2 M15: getSession() with a 5s timeout + 1 retry. The old
+    // GetSession() with a 5s timeout + 1 retry. The old
     // code had only a .catch: a hang left the app on "Loading…"
     // forever, and a transient failure (network blip, valid session in
     // storage) forced a re-login. Now a double failure surfaces
@@ -219,15 +219,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Presence uses the authenticated heartbeat function; readers treat stale heartbeats as offline.
   useEffect(() => {
     if (!session?.user) return;
-    // Audit-2 M51: this tab's registry id. Random per mount (a
+    // This tab's registry id. Random per mount (a
     // remount re-registers; the cleanup unregisters the old id).
     const tabId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     touchPresenceTab(tabId);
     const heartbeat = () => {
-      // Audit-2 M51: NO document.hidden gate — the old check froze
+      // NO document.hidden gate, the old check froze
       // presence the moment the tab went to the background, so the
       // user looked offline 120s later with the app still open.
-      // Audit-4 L47: the 25s timer is throttled by the browser
+      // The 25s timer is throttled by the browser
       // itself in hidden tabs (~1/min) — against the old 70s window
       // that left only a 10s margin, so a slow heartbeat RPC or
       // scheduling jitter pushed the gap past 70s and background-tab
@@ -246,7 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", heartbeat);
     const timer = setInterval(heartbeat, 25_000);
-    // M90: best-effort offline mark on tab close. A plain supabase
+    // Best-effort offline mark on tab close. A plain supabase
     // update would be cancelled mid-flight on unload, so use a
     // keepalive fetch to PostgREST (same RLS: own row only).
     // pagehide covers mobile browsers that never fire beforeunload.
@@ -257,14 +257,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // parked, not closed — it may come back. Don't mark offline
       // (and don't unregister the tab) for a parked page.
       if (e && "persisted" in e && (e as PageTransitionEvent).persisted) return;
-      // Audit-2 M51: only the LAST tab marks offline. Unregister
+      // Only the LAST tab marks offline. Unregister
       // first (synchronous), then check for other live tabs.
       unregisterPresenceTab(tabId);
       if (otherPresenceTabsAlive(tabId)) return;
-      // Audit-2 M52: double-fire guard (beforeunload + pagehide).
+      // Double-fire guard (beforeunload + pagehide).
       if (offlineSentRef.current) return;
       offlineSentRef.current = true;
-      // Audit-2 M52: NO async getSession() here — the old code
+      // NO async getSession() here, the old code
       // awaited it first, and the page often died before it
       // resolved, so the fetch never went out. The token is cached
       // in tokenRef (refreshed on every session change). fetch with
@@ -272,7 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // apikey/Authorization headers this PATCH needs.
       const cached = tokenRef.current;
       if (!cached) return;
-      // Audit-5 B5-LOW: profiles.is_online is frozen post-M53 (no
+      // Profiles.is_online is frozen (no
       // reader, no updater) — the old PATCH wrote a column nobody
       // reads, leaving a ghost online dot until the 120s staleness
       // window. Write the presence row instead: backdate
@@ -302,7 +302,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("beforeunload", markOffline);
     window.addEventListener("pagehide", markOffline);
-    // Audit-2 M52: a bfcache-restored page is alive again — reset the
+    // A bfcache-restored page is alive again, reset the
     // double-fire guard so its eventual real close can mark offline.
     const onPageShow = () => {
       offlineSentRef.current = false;
@@ -327,22 +327,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authError,
     retryAuth,
     signOut: async (options?: { everywhere?: boolean }) => {
-      // M90: mark offline BEFORE the session is cleared — after
+      // Mark offline BEFORE the session is cleared, after
       // signOut there is no authenticated session to write with.
       // Best-effort: a failure here must not block signing out (the
       // 120s staleness rule still marks the user offline; a failed
       // write only delays that by ≤120s).
       const uid = session?.user?.id;
       if (uid) {
-        // Audit-2 L25: the offline PATCH used to be awaited with no
+        // The offline PATCH used to be awaited with no
         // timeout — a hung request hung sign-out itself. Best-effort
         // means bounded: race it against the timeout (same pattern
-        // as the M15 session check). The losing request is NOT
+        // as the session check). The losing request is NOT
         // cancelled — if it lands late, the offline mark is still
         // correct. On timeout, the 120s staleness rule covers us.
         try {
           const { error: offlineError } = await Promise.race([
-            // Audit-5 B5-LOW: presence row, not the frozen
+            // Presence row, not the frozen
             // profiles.is_online column (see the unload path).
             supabase
               .from("presence")
@@ -362,7 +362,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn("[presence] mark offline failed:", err instanceof Error ? err.message : err);
         }
       }
-      // Audit-2 M8: `everywhere` revokes ALL refresh tokens (global)
+      // `everywhere` revokes ALL refresh tokens (global)
       // AND deletes ALL of the user's push rows — otherwise the other
       // devices keep receiving message previews after "sign out
       // everywhere" (their service workers are session-less). The
@@ -370,7 +370,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // already covers this device too. A removeAll failure is
       // best-effort (warn only) — the session revoke is the critical
       // part and still runs. Default stays local: signing out on the
-      // phone must not kick the desktop (M48).
+      // phone must not kick the desktop.
       if (options?.everywhere) {
         try {
           await removeAllPush();
@@ -384,7 +384,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw error;
         return;
       }
-      // Audit-2 H20: revoke THIS browser's push subscription BEFORE
+      // Revoke THIS browser's push subscription BEFORE
       // the session is cleared — otherwise the push_subscriptions row
       // survives logout and the logged-out browser keeps receiving
       // notifications (sender name + message preview) for the next
@@ -408,11 +408,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         console.warn("[push] revoke on logout failed — subscription row may survive:", err);
       }
-      // M48: scope 'local' — the SDK default is 'global', which
+      // Scope 'local', the SDK default is 'global', which
       // revokes the session on EVERY device (a user signing out on
       // their phone does not expect their desktop to be kicked).
       // Local clears only this browser's session. Errors THROW so
-      // callers can surface them (M47) instead of navigating away
+      // callers can surface them instead of navigating away
       // while the session is still alive.
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;

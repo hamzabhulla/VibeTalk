@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * Audit-3 A3-N4: fail-closed stale-artifact guard — delete the leftover
+ * Fail-closed stale-artifact guard, delete the leftover
  * `.vercel/output` BEFORE a `build:vercel` run, so a failed build can
- * never leave a stale artifact that looks deployable (the H36 trap: a
+ * never leave a stale artifact that looks deployable (the trap: a
  * stale `.vercel/output` shipped an old sw.js). `build:vercel`
  * regenerates it from current source; a failed build leaves NOTHING
  * to deploy. `.vercel/output` is gitignored build output, not source.
  *
  * Usage: node scripts/clean-vercel-output.mjs (first step of build:vercel)
  *
- * Audit-4 L81: the target is resolved against THIS script's own
+ * The target is resolved against THIS script's own
  * location (scripts/ -> project root), NEVER process.cwd() — a bare
  * ".vercel/output" run from the wrong directory would delete
  * ANOTHER project's output (or nothing). Fail-closed: if the

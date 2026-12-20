@@ -1,5 +1,5 @@
 /**
- * Audit-4 H2: thread-preview batching. The getThreadPreviews server fn
+ * Thread-preview batching. The getThreadPreviews server fn
  * caps one call at 100 roomIds (zod `.max(100)` — kept deliberately as
  * a per-call guard). Both chat-list callers used to pass the FULL
  * unchunked id list, so any user with 101+ conversations got a Zod

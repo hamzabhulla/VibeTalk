@@ -8,7 +8,7 @@ import { listPushSubscriptions, removePushSubscriptionById } from "@/lib/push.fu
 import { currentPushEndpoint } from "@/lib/push-client";
 
 /**
- * Audit-4 L40: "Registered devices" — the per-device removal UI
+ * "Registered devices", the per-device removal UI
  * the save-cap error points at. Lists the user's push
  * subscriptions (host + endpoint fingerprint, never the full
  * endpoint or keys) with a Remove button per row. The row for
@@ -179,7 +179,7 @@ export function PushDeviceList({ variant }: { variant: "mobile" | "desktop" }) {
     );
   }
 
-  // Audit-7 D-I6: this shared return is only ever reached with
+  // This shared return is only ever reached with
   // variant === "mobile" (desktop returned early above), so the
   // desktop heading arm and every `variant === "desktop"` ternary
   // below were dead code — removed. The mobile rendering is
