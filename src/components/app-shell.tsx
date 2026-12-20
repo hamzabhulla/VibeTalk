@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const displayName = user?.user_metadata?.display_name ?? user?.email ?? "U";
   const items = NAV_ITEMS;
-  // Audit-3 A6-N2: normalize trailing slashes once — "/people/" must
+  // Normalize trailing slashes once, "/people/" must
   // behave exactly like "/people" in isActive + hideMobileNav, or
   // AppShell renders its mobile-bottom-nav AND MobileShell renders its
   // own (double nav, ~110px, two "Main navigation" landmarks, and no
@@ -40,12 +40,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const isActive = (to: string) =>
     to === "/rooms" ? clean === "/rooms" || clean.startsWith("/rooms/") : clean === to;
-  // Audit-3 A3-08: the AppShell mobile bottom nav was unreachable dead
+  // The AppShell mobile bottom nav was unreachable dead
   // code (MobileShell renders its own nav on every mobile route) —
   // deleted, along with the hideMobileNav gate that only served it.
 
   const signOut = async () => {
-    // M47: only navigate on success — a failed sign-out must surface
+    // Only navigate on success, a failed sign-out must surface
     // an error, not leave the user on a "signed-out" UI with a live
     // session.
     try {
@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   };
 
-  // Audit-3 A3-10: route-change focus management — after client-side
+  // Route-change focus management, after client-side
   // navigation, move focus to the main landmark so keyboard/screen
   // -reader users land on the new page instead of a <body> fallback
   // when the focused element unmounted. Skipped on first mount.
@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="vt-desktop flex h-dvh min-h-0 flex-col overflow-hidden bg-background md:flex-row">
-      {/* Audit-3 A3-10: skip link — keyboard users jump straight to
+      {/* Skip link, keyboard users jump straight to
           content instead of tabbing through the whole rail/nav. */}
       <a
         href="#main-content"
@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <Link
           to="/rooms"
-          // Audit-7 D3: no `brand-mark` class here — the legacy
+          // No `brand-mark` class here, the legacy
           // global rule (styles.css @layer utilities) sits after
           // the h-12/w-12 utilities in its layer and forced 40px +
           // shadow-md over the mockup's 48px flat mark. The utility

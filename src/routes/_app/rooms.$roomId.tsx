@@ -86,7 +86,7 @@ import { formatDistanceToNow } from "date-fns";
 
 export const Route = createFileRoute("/_app/rooms/$roomId")({
   component: RoomPage,
-  // Audit-4 L80: this route consumes no search keys.
+  // This route consumes no search keys.
   validateSearch: () => ({}),
   head: () => ({
     meta: [
@@ -122,7 +122,7 @@ type Message = {
   type: string;
   attachment_url: string | null;
   attachment_meta: { name?: string; size?: number; mime?: string } | null;
-  // M14: member count snapshot at send time (null for pre-M14 messages).
+  // Member count snapshot at send time (null for older messages).
   recipient_count?: number | null;
 };
 
@@ -146,7 +146,7 @@ function clockTime(iso: string): string {
 }
 
 /**
- * Audit-2 H7: keyset cursor for message pagination, as a PostgREST
+ * Keyset cursor for message pagination, as a PostgREST
  * `.or()` filter. Matches messages OLDER than the cursor in
  * (created_at DESC, id DESC) order, INCLUSIVE of the cursor message
  * itself: `(created_at < C) OR (created_at = C AND id <= idC)`.
@@ -168,7 +168,7 @@ function AttachmentView({ msg, mine }: { msg: Message; mine: boolean }) {
   const sign = useServerFn(signAttachment);
   const qc = useQueryClient();
   const path = msg.attachment_url;
-  // Audit-2 M26: signed URLs cached in React Query, keyed by path —
+  // Signed URLs cached in React Query, keyed by path,
   // the old per-component state fired a sign call per mount with no
   // dedupe, no retry, and no recovery when a long-open tab outlived
   // the URL. Server TTL is 1h; staleTime 30m re-signs well before
@@ -236,7 +236,7 @@ function AttachmentView({ msg, mine }: { msg: Message; mine: boolean }) {
     );
   }
   if (msg.type === "audio") {
-    // Audit-2 L40: the skeleton must match VoicePlayer's box
+    // The skeleton must match VoicePlayer's box
     // (53px tall × 230px wide, measured) — the old media skeleton (128×224)
     // jumped ~76px in height when the player rendered.
     if (!url) return <Skeleton className="h-[53px] w-[230px] rounded-xl" />;
@@ -280,7 +280,7 @@ function AttachmentView({ msg, mine }: { msg: Message; mine: boolean }) {
 
 const QUICK_EMOJIS = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🔥", "🙏"];
 
-// Audit-2 L39: key the room view by roomId — navigating Room A →
+// Key the room view by roomId, navigating Room A →
 // Room B in the same mounted route used to keep A's state
 // (decrypted/decryptFailed/queued/draft/editing/…) alive in the
 // reused component, so E2EE decrypt state could leak across rooms.
@@ -335,7 +335,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   });
 
 
-  // DM partner profile (H5: via the privacy-filtered server fn — a
+  // DM partner profile (via the privacy-filtered server fn, a
   // direct profiles query would leak a private name/avatar to the client).
   const { data: dmPartner } = useQuery({
     queryKey: ["dm-partner", roomId, user?.id],
@@ -355,9 +355,9 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     },
   });
 
-  // M12: cursor pagination — the old newest-200 cap made older history
+  // Cursor pagination, the old newest-200 cap made older history
   // unreachable. Pages are 200 messages, oldest→newest within a page.
-  // Audit-2 H7: the cursor is a (created_at, id) KEYSET with an
+  // The cursor is a (created_at, id) KEYSET with an
   // INCLUSIVE boundary (see keysetCursor below), not a bare
   // `created_at < oldest`: a bare created_at cursor is
   // position-unstable (a new message pushes the old page-0 oldest out
@@ -409,7 +409,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         return q;
       };
       const { data, error } = await runWithSnapshot();
-      // Column missing (SQL §M14 not run yet) → retry without the
+      // Column missing (SQL not run yet) → retry without the
       // snapshot instead of failing the whole message load.
       if (error && /recipient_count/i.test(error.message ?? "")) {
         const { data: fallbackData, error: fallbackError } = await runWithoutSnapshot();
@@ -432,7 +432,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   // Flatten pages oldest→newest + dedupe by id (keep first). Pages
   // arrive newest-first (pages[0] = newest 200), each already
   // oldest→newest within itself, so the PAGE order is reversed before
-  // flattening (audit-2 H6). Dedupe (audit-2 H7): page fetches use an
+  // flattening. Dedupe: page fetches use an
   // INCLUSIVE keyset cursor, so the boundary message appears in both
   // adjacent pages by design (overlap = gap-proof refetch); and a
   // refetch can pull a stale page-1 head into page 0 (delete case).
@@ -451,7 +451,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   }, [messagesPages]);
 
   // E2EE rooms: decrypt incoming text messages as they arrive.
-  // (Audit-2 H11: NO ensureKeypair on view — merely opening the room
+  // (NO ensureKeypair on view, merely opening the room
   // must not generate/publish a keypair and rotate the profile key.
   // The keypair is created + published on this browser's first send
   // via encryptForRoom, and decryptBody loads locally only.)
@@ -477,14 +477,14 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       const next = new Map(decrypted);
       const failed = new Set(decryptFailed);
       for (const m of pending) {
-        // Audit-2 H31: pass the binding context — v2 envelopes only
+        // Pass the binding context, v2 envelopes only
         // decrypt with the message's own room + sender.
         const pt = await decryptBody(m.body, user.id, { roomId, senderId: m.user_id });
         if (!alive) return;
         if (pt === null) failed.add(m.id);
         else next.set(m.id, pt);
       }
-      // Audit-6 B-D6: bound the cache — it grew by one entry per
+      // Bound the cache, it grew by one entry per
       // decrypted message for the whole mount (decrypted plaintext
       // held in memory indefinitely on long histories). Cap at
       // 1000, evicting oldest-first (Map insertion order); an
@@ -504,13 +504,13 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages, room?.is_e2ee, user?.id]);
 
-  // Audit-2 L33: the transient "still decrypting" placeholder — Copy
+  // The transient "still decrypting" placeholder, Copy
   // must never capture it (it would paste a lie). Kept as a const so
   // the disabled check below can't drift from the displayed string.
   const DECRYPTING_PLACEHOLDER = "🔒 Decrypting…";
   const DECRYPT_FAILED_PLACEHOLDER = "Couldn't decrypt this message";
   const PRE_JOIN_PLACEHOLDER = "🔒 Sent before you joined";
-  // Audit-3 A4-N19: Copy is disabled for ALL placeholder bodies —
+  // Copy is disabled for ALL placeholder bodies,
   // decrypting AND the two terminal ones. Copying "Couldn't decrypt
   // this message" would paste a lie into another app.
   const isPlaceholderBody = (body: string | null): boolean =>
@@ -520,7 +520,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   /** Plaintext to display for a message (decrypted in E2EE rooms). */
   const displayBodyFor = (m: Message): string | null => {
     if (!room?.is_e2ee || m.type !== "text" || !isEncryptedBody(m.body)) return m.body;
-    // Audit-3 A4-N20: a corrupt (unparseable) envelope is NOT a
+    // A corrupt (unparseable) envelope is NOT a
     // pre-join message — label it as undecryptable.
     if (user?.id && isCorruptEnvelope(m.body)) return DECRYPT_FAILED_PLACEHOLDER;
     if (user?.id && !hasWrappedKey(m.body, user.id)) return PRE_JOIN_PLACEHOLDER;
@@ -537,7 +537,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     }
     const keys = await memberKeysFn({ data: { roomId } });
     const encrypted = await encryptForRoom(roomId, text, user.id, keys);
-    // Audit-5 B3-HIGH: this browser's published key had been replaced
+    // This browser's published key had been replaced
     // by a different one (another device, or a key published from a
     // stolen session) and ensureKeypair just restored ours — say so.
     if (takeKeyReclaimNotice()) {
@@ -546,7 +546,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         { duration: 8000 },
       );
     }
-    // M106: the envelope grows with each recipient's wrapped key — a
+    // The envelope grows with each recipient's wrapped key, a
     // 4000-char message in a big E2EE room can exceed the server's body
     // cap. Check the EXACT envelope before sending so the user gets a
     // friendly error instead of a generic Zod rejection.
@@ -556,7 +556,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     return encrypted;
   };
 
-  // Audit-2 M29: prepare a text body for the outbox. E2EE rooms must
+  // Prepare a text body for the outbox. E2EE rooms must
   // NEVER queue plaintext — encrypt at queue time. If the member
   // keys can't be fetched (offline / the same outage), refuse-and-
   // warn: the draft stays in the composer, nothing is queued.
@@ -585,16 +585,16 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     () => Array.from(new Set((messages ?? []).map((m) => m.user_id))),
     [messages],
   );
-  // M15: refs so the realtime handlers (whose effect doesn't re-run on
+  // Refs so the realtime handlers (whose effect doesn't re-run on
   // every message) can check payloads against the CURRENT room state.
   const userIdsRef = useRef<string[]>([]);
   userIdsRef.current = userIds;
-  // Audit-2 M23: the DM partner's id, mirrored for the profiles
+  // The DM partner's id, mirrored for the profiles
   // handler below (same ref pattern — the realtime effect doesn't
   // re-run when the partner query resolves).
   const dmPartnerIdRef = useRef<string | null>(null);
   dmPartnerIdRef.current = dmPartner?.id ?? null;
-  // Audit-2 L37: per-user profile queries — the old single query keyed
+  // Per-user profile queries, the old single query keyed
   // ["profiles", allIds.join(",")] refetched EVERY sender's profile
   // whenever ANY new sender arrived. Now a new sender adds exactly
   // one query (the rest hit cache). 5-min staleTime: remounts don't
@@ -604,7 +604,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     queries: userIds.map((id) => ({
       queryKey: ["profiles", id],
       queryFn: async () => {
-        // H5: sender names/avatars go through the privacy-filtered server
+        // Sender names/avatars go through the privacy-filtered server
         // fn — a direct profiles query would leak private names/avatars.
         const rows = await getProfiles({ data: { userIds: [id] } });
         return ((rows.filter(Boolean) ?? [])[0] ?? null) as Profile | null;
@@ -613,7 +613,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     })),
   });
   // (profileMap is built below, after the typing profile queries —
-  // Audit-3 A4-N13 merges typing users' profiles into it.)
+  // Merges typing users' profiles into it.)
 
   /** Users (other than me) whose read receipt covers the message timestamp. */
   const seenBy = (createdAt: string): string[] => {
@@ -633,7 +633,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       (r) =>
         r.user_id !== user?.id &&
         new Date(r.last_read_at).getTime() >= t &&
-        // Audit-3 A4-N18: only CURRENT members count toward ✓✓ — an
+        // Only CURRENT members count toward ✓✓, an
         // ex-member's stale receipt used to satisfy "seen by all".
         // memberIdsRef null = not loaded yet → fail open (old
         // behavior). seenBy (the Info readers list) intentionally
@@ -641,9 +641,9 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         (memberIdsRef.current === null || memberIdsRef.current.includes(r.user_id)),
     );
     if (room?.is_dm) return fresh.length > 0;
-    // M14: prefer the send-time recipient snapshot (a member who left
+    // Prefer the send-time recipient snapshot (a member who left
     // later must not retroactively flip old messages to "seen by all").
-    // Pre-M14 messages have no snapshot → live member count fallback.
+    // Older messages have no snapshot → live member count fallback.
     const need = (m.recipient_count ?? memberCount ?? 0) - 1;
     return need > 0 && fresh.length >= need;
   };
@@ -668,12 +668,12 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   });
 
   // Mark the room as read whenever we're looking at fresh messages.
-  // M14: track how many messages were present at the last mark, so a
+  // Track how many messages were present at the last mark, so a
   // scroll-to-bottom only re-marks when new messages actually arrived
   // (not on every scroll tick).
   const lastMarkedCountRef = useRef(0);
   const markRead = useRef<() => void>(() => {});
-  // Audit-6 B-D5: the assignment used to happen DURING render — a
+  // The assignment used to happen DURING render, a
   // render-phase ref write is a React anti-pattern (fragile under
   // StrictMode/concurrent rendering, where a discarded render's
   // closure can be the one that lands). Every caller runs
@@ -682,7 +682,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   useEffect(() => {
     markRead.current = () => {
       if (document.visibilityState !== "visible") return;
-      // Audit-2 M20: the marked count advances ONLY on success. The old
+      // The marked count advances ONLY on success. The old
       // code set it BEFORE the call and swallowed the error, so a
       // failed mark-read permanently suppressed the retry (the scroll
       // trigger only fires when messages.length > lastMarkedCount).
@@ -703,7 +703,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   });
   useEffect(() => {
     if (!messages || messages.length === 0) return;
-    // M14: only mark read when the user is actually looking at the
+    // Only mark read when the user is actually looking at the
     // latest messages (near the bottom) — NOT 800ms after load while
     // they're scrolled up reading old history. Scrolling to the
     // bottom marks read (see onMessagesScroll).
@@ -715,7 +715,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     if (!isNearBottom()) return;
     const t = window.setTimeout(() => markRead.current(), 800);
     const onVis = () => {
-      // Audit-2 M20: gate on new messages (same as the scroll
+      // Gate on new messages (same as the scroll
       // trigger) — an unconditional re-mark on every tab-switch
       // was a redundant call; the gate still retries after a
       // failed mark (the count was not advanced).
@@ -734,8 +734,8 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId, messages?.length]);
 
-  // Audit-3 A4-N9: reactions only for the newest 500 messages —
-  // the old query put every loaded message id into one IN (...) list.
+  // Reactions only for the newest 500 messages,
+  // the old query put every loaded message id into one IN list.
   const messageIds = useMemo(() => (messages ?? []).map((m) => m.id).slice(-500), [messages]);
   const messageIdsRef = useRef<string[]>([]);
   messageIdsRef.current = messageIds;
@@ -770,13 +770,13 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   // rtLive tracks the socket so the header can show "Reconnecting" instead
   // of silently missing live updates.
   const [rtLive, setRtLive] = useState(false);
-  // Audit-3 A7-N2: catch-up refetch on re-SUBSCRIBED after a disconnect
+  // Catch-up refetch on re-SUBSCRIBED after a disconnect
   // (mirrors the inbox pattern) — events were missed while the socket
-  // was down. The refetch goes through scheduleRoomKeys so the M54
+  // was down. The refetch goes through scheduleRoomKeys so the
   // batching still applies.
   const roomDisconnectedRef = useRef(false);
   useEffect(() => {
-    // Audit-2 M54: coalesce room invalidations — same M30 pattern as
+    // Coalesce room invalidations, same pattern as
     // the inbox. A burst (messages + reads + reactions + membership)
     // used to fire one invalidation per event per key. Leading +
     // trailing 500ms over the union of dirtied query keys. Keys are
@@ -812,7 +812,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         () => scheduleRoomKeys(["messages", roomId]),
       )
       .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, (payload) => {
-        // M15: don't invalidate on EVERY reaction in EVERY room — only
+        // Don't invalidate on EVERY reaction in EVERY room, only
         // when the reaction belongs to a message in THIS room. (A new
         // message's reactions refetch anyway via the key change.)
         const mid =
@@ -826,15 +826,15 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         "postgres_changes",
         { event: "*", schema: "public", table: "presence" },
         (payload) => {
-          // Audit-6 B-D1: this binding watched public.profiles —
-          // dead since §C3 made profiles own-row-only (postgres_changes
+          // This binding watched public.profiles,
+          // dead since made profiles own-row-only (postgres_changes
           // honours RLS, so another user's row can NEVER arrive; the
           // one row that could — the viewer's own — was excluded
           // below anyway). Presence lives in the presence table now
-          // (LOW-13), whose read policy (presence_read_visible) does
-          // deliver visible users' rows. Gate unchanged (M35/M23):
+          // whose read policy (presence_read_visible) does
+          // deliver visible users' rows. Gate unchanged:
           // only a sender's or the DM partner's tick matters here.
-          // Name/avatar changes have no live source post-§C3; they
+          // Name/avatar changes have no live source; they
           // arrive via the queries' own refetches.
           const changedId = (payload.new as { user_id?: string } | null)?.user_id;
           if (!changedId || changedId === user?.id) return;
@@ -855,7 +855,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         },
         () => scheduleRoomKeys(["receipts", roomId]),
       )
-      // M14: member joins/leaves change the ✓✓ denominator
+      // Member joins/leaves change the ✓✓ denominator
       // (member-count) — without this, the threshold stays stale
       // until remount.
       .on(
@@ -868,18 +868,18 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         },
         async (payload) => {
           scheduleRoomKeys(["member-count", roomId]);
-          // M15: the members list (MembersDialog) also goes stale on
+          // The members list (MembersDialog) also goes stale on
           // joins/leaves — refresh it with the same event.
           scheduleRoomKeys(["room-members", roomId]);
-          // Audit-2 M22: the room itself + the lists go stale on
+          // The room itself + the lists go stale on
           // membership changes (a removed room must vanish from
           // the list; an added room must appear — without refresh).
           scheduleRoomKeys(["room", roomId], ["rooms"], ["dms"]);
-          // Audit-2 M24: the typing membership gate reads this key —
+          // The typing membership gate reads this key,
           // refresh it on membership changes so a removal takes
           // effect without a remount.
           scheduleRoomKeys(["room-member-ids", roomId]);
-          // Audit-2 M22: removed-while-viewing — if MY membership
+          // Removed-while-viewing, if MY membership
           // row was deleted, leave the view (the composer would
           // otherwise stay enabled until the next send fails).
           if (payload.eventType === "DELETE" && user?.id) {
@@ -903,7 +903,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           }
         },
       )
-      // M15: room renamed / deleted / is_e2ee flipped / creator
+      // Room renamed / deleted / is_e2ee flipped / creator
       // changed mid-view — without this, the header + room state stay
       // stale until a manual refresh. A DELETE refetches the room
       // query into its error state ("Couldn't open this chat").
@@ -943,7 +943,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     };
   }, [roomId, qc, user?.id]);
 
-  // Audit-2 M25: in-flight reaction toggles. The toggle is
+  // In-flight reaction toggles. The toggle is
   // server-side, so two fast clicks fired two toggles (net zero)
   // and felt dead. The ref is the guard (synchronous — a state
   // read would still see the pre-click render on a rapid second
@@ -974,7 +974,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       await react({ data: { messageId, emoji } });
       qc.invalidateQueries({ queryKey: prefix });
     } catch (err) {
-      // Audit-6 B-D3: SCOPED rollback — undo only MY optimistic
+      // SCOPED rollback, undo only MY optimistic
       // change on the CURRENT data. The old code restored the whole
       // pre-click snapshot per query, clobbering realtime reaction
       // updates from other users that landed during the mutation.
@@ -1004,7 +1004,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     }
   };
 
-  // Audit-2 M24: member ids for the typing membership gate (send +
+  // Member ids for the typing membership gate (send +
   // display). Separate key from MembersDialog's ["room-members"]
   // (different shape — that one returns full profiles).
   const { data: memberIds, isError: memberIdsError } = useQuery({
@@ -1014,10 +1014,10 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         .from("room_members")
         .select("user_id")
         .eq("room_id", roomId);
-      // Audit-4 M20: THROW on error — the old code read only
+      // THROW on error, the old code read only
       // {data}, so a failed query returned [] as a SUCCESS: React
       // Query never set isError, never retried, and the closed
-      // gate (A4-N13) stuck until a membership-change
+      // gate stuck until a membership-change
       // invalidation. Throwing keeps the closed gate
       // (memberIdsError -> []) but lets React Query retry
       // transient failures (default 3 retries), and surfaces the
@@ -1028,33 +1028,33 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   });
   // null = not loaded yet (gates fail OPEN until then — the room
   // query itself proved membership when the room opened).
-  // Audit-3 A4-N13: a FAILED load is [] (closed gate), not null —
+  // A FAILED load is [] (closed gate), not null,
   // the old code kept failing open forever on a broken query.
   const memberIdsRef = useRef<string[] | null>(null);
   memberIdsRef.current = memberIdsError ? [] : (memberIds ?? null);
 
   // Authenticated database-backed typing state prevents identity spoofing.
-  // M13: ONE TTL (5s) for both the read filter and the sweep — the old
+  // ONE TTL (5s) for both the read filter and the sweep, the old
   // code read `updated_at > now-5s` but swept `<4000ms`, so the indicator
   // flickered near the boundary. Rows are deleted on send / blur /
   // unmount / room change (never just left to accumulate); the TTL is
   // only the backstop for a crashed tab.
   const TYPING_TTL_MS = 5_000;
-  // Audit-4 M21: clock-skew tolerance for the typing fetch filter.
+  // Clock-skew tolerance for the typing fetch filter.
   // Freshness is judged by RECEIPT time (below), not the row's
   // stamp — but the server-side filter still needs a window wide
   // enough to admit a behind-clock sender's rows (a sender 10s
   // behind stamps 10s in the past; the old now-5s filter excluded
   // them, so the indicator never showed). 60s covers gross skew;
   // rows older than that are crashed-tab leftovers, never live
-  // typing. The §A8-N22 trigger (when run) makes stamps
+  // typing. The trigger (when run) makes stamps
   // server-accurate, but receipt-time works with or without it.
   const TYPING_CLOCK_TOLERANCE_MS = 60_000;
   const [typingUsers, setTypingUsers] = useState<Record<string, number>>({});
   const lastTypingSentRef = useRef(0);
-  // Audit-2 M24: trailing debounce timer for the event-driven refetch.
+  // Trailing debounce timer for the event-driven refetch.
   const typingDebounceRef = useRef<number | null>(null);
-  // Audit-3 A7-N6: typing channel liveness (was a bare .subscribe()).
+  // Typing channel liveness (was a bare .subscribe()).
   const typingDisconnectedRef = useRef(false);
 
   const clearTyping = () => {
@@ -1074,9 +1074,9 @@ function RoomPageInner({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     const loadTyping = async () => {
-      // Audit-4 M21: freshness is judged by RECEIPT time, not the
+      // Freshness is judged by RECEIPT time, not the
       // row's updated_at. The stamp is the SENDER's clock until the
-      // §A8-N22 trigger runs: a sender 10s behind never showed (the
+      // Trigger runs: a sender 10s behind never showed (the
       // old now-5s filter excluded their rows), and a sender 10min
       // ahead stuck for ~10min (the sweep aged the future stamp).
       // Receipt time fixes both directions — a row fetched now is
@@ -1091,7 +1091,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         .select("user_id, updated_at")
         .eq("room_id", roomId)
         .gt("updated_at", since);
-      // Audit-4 L42: on a transient read failure, KEEP the existing
+      // On a transient read failure, KEEP the existing
       // indicators — the old code set {} (data is null on error),
       // wiping live indicators until the next keystroke event.
       // The 5s sweep below still expires them if the typist
@@ -1106,7 +1106,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
             .filter(
               (row) =>
                 row.user_id !== user?.id &&
-                // Audit-2 M24: display only current members' rows —
+                // Display only current members' rows,
                 // a removed user's tab used to keep its row visible
                 // (as "Someone is typing") until the TTL expired.
                 // memberIds null = not loaded yet → fail open.
@@ -1116,7 +1116,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         ),
       );
     };
-    // Audit-2 M24: debounce the event-driven refetch — every
+    // Debounce the event-driven refetch, every
     // keystroke is a postgres_changes event; without this every
     // viewer re-selected per keystroke. Trailing 300ms; the
     // initial load below stays immediate.
@@ -1132,7 +1132,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         { event: "*", schema: "public", table: "typing_status", filter: `room_id=eq.${roomId}` },
         () => loadTypingDebounced(),
       )
-      // Audit-3 A7-N6: status callback (was a bare .subscribe() — a
+      // Status callback (was a bare .subscribe(), a
       // dead typing channel failed silently). On re-SUBSCRIBED
       // after a disconnect, refetch once — keystrokes were missed
       // while the socket was down. No badge: typing is ephemeral
@@ -1157,7 +1157,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           if (now - v < TYPING_TTL_MS) next[k] = v;
           else changed = true;
         }
-        // Audit-6 B-D2: return the SAME object when nothing
+        // Return the SAME object when nothing
         // expired — the old sweep rebuilt a fresh {} every 1.5s
         // unconditionally, re-rendering the whole room view even
         // with zero typists.
@@ -1180,17 +1180,17 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     if (now - lastTypingSentRef.current < 1500) return;
     lastTypingSentRef.current = now;
     if (!user?.id) return;
-    // Audit-2 M24: stop writing once membership is gone — a removed
+    // Stop writing once membership is gone, a removed
     // user's tab used to keep upserting rows. memberIds null = not
     // loaded yet → fail open. (RLS also blocks non-member writes
-    // server-side once the audit SQL has run — this is the client
+    // server-side once the SQL has run, this is the client
     // backstop + the pre-SQL behavior.)
     if (memberIdsRef.current !== null && !memberIdsRef.current.includes(user.id)) return;
-    // M13: never swallow the write — log failures instead of letting
+    // Never swallow the write, log failures instead of letting
     // a rejected promise become an invisible unhandled rejection.
-    // Audit-3 A7-N7 / A8-N22: the client updated_at below is a
+    // The client updated_at below is a
     // PRE-SQL fallback only — the force_typing_updated_at trigger
-    // (audit3-fixes §A8-N22) overwrites updated_at := now() on
+    // overwrites updated_at:= now() on
     // every INSERT and UPDATE, so the server clock, never the
     // client clock, stamps the row. The value is deliberately
     // still sent: omitting it without the trigger would FREEZE
@@ -1209,7 +1209,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       );
   };
 
-  // Audit-3 A4-N13: profile queries for typing users who never sent
+  // Profile queries for typing users who never sent
   // a message (not in userIds) — without them a group member who
   // never sent anything rendered as "Someone is typing". Same
   // privacy-filtered server fn + 5-min staleTime as the sender
@@ -1239,7 +1239,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   );
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Audit-2 H8: opening a long room must land on the LATEST message,
+  // Opening a long room must land on the LATEST message,
   // not the oldest. The old effect only scrolled when ALREADY near the
   // bottom — on first load scrollTop is 0, so a long room opened at
   // the top (and mark-read, which needs near-bottom, never fired
@@ -1247,7 +1247,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   // afterwards the near-bottom-only rule applies (never yank the user
   // away from history they're reading). The flag is keyed by roomId so
   // switching rooms jumps again. The jump fires a scroll event, so
-  // onMessagesScroll marks the room read (see M14).
+  // onMessagesScroll marks the room read.
   const initialScrollRoomRef = useRef<string | null>(null);
   useEffect(() => {
     const el = scrollRef.current;
@@ -1264,7 +1264,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     if (nearBottom) el.scrollTop = el.scrollHeight;
   }, [messages?.length, roomId]);
 
-  // M12: scroll-up pagination. Loading an older page grows the list
+  // Scroll-up pagination. Loading an older page grows the list
   // ABOVE the viewport — without restoring scrollTop the user's view
   // would jump down by the added height. Capture scrollHeight before
   // the fetch; after the new page renders, shift scrollTop by the delta.
@@ -1288,14 +1288,14 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     if (!el) return;
     // Near the top → fetch the next (older) page automatically.
     if (el.scrollTop < 100) loadOlder();
-    // M14: scrolled to the latest messages with new arrivals → mark
+    // Scrolled to the latest messages with new arrivals → mark
     // read. (The 800ms load effect above skips this when scrolled up.)
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
     if (nearBottom && (messages?.length ?? 0) > lastMarkedCountRef.current) markRead.current();
   };
 
   const [body, setBody] = useState("");
-  // Audit-3 A4-N14: per-user, per-room draft persistence. The composer
+  // Per-user, per-room draft persistence. The composer
   // used to lose the draft on every room switch (key={roomId} remount).
   // Key includes the user id — a shared device must never show the
   // previous account's draft. Send clears via setBody("") below, which
@@ -1325,7 +1325,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     }
   }, [body, user?.id, roomId]);
   const [sending, setSending] = useState(false);
-  // M10: synchronous double-submit guards. React state updates are
+  // Synchronous double-submit guards. React state updates are
   // async, so a fast double-Enter would see stale `sending === false`
   // in both calls and send the message twice (the disabled submit
   // button alone doesn't block Enter resubmission). Refs flip
@@ -1343,7 +1343,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   );
   const [queued, setQueued] = useState<OutboxEntry[]>([]);
   const flushingRef = useRef(false);
-  // M11: entries already warned about (missing file blob) — warn once
+  // Entries already warned about (missing file blob), warn once
   // per entry per mount so a stuck entry doesn't toast on every flush.
   const warnedOutboxRef = useRef<Set<string>>(new Set());
 
@@ -1360,7 +1360,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
 
   const refreshQueue = async () => {
     try {
-      // Audit-3 A4-N3: only THIS user's queued entries — a shared
+      // Only THIS user's queued entries, a shared
       // browser must never render another user's queue as mine.
       if (!user?.id) {
         setQueued([]);
@@ -1377,7 +1377,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   }, [roomId, user?.id]);
 
   // Flush queued messages when connectivity returns, oldest first.
-  // Audit-2 H9: the old loop STOPPED (break) on the first generic
+  // The old loop STOPPED (break) on the first generic
   // failure, so one poisoned entry (removed from the room, room
   // deleted, E2EE plaintext rejected, ...) blocked the whole queue
   // forever, silently, with no delete/retry escape hatch. Now:
@@ -1393,14 +1393,14 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     flushingRef.current = true;
     let sentAny = false;
     try {
-      // Audit-3 A4-N3: flush only THIS user's entries — unfiltered,
+      // Flush only THIS user's entries, unfiltered,
       // a shared browser would send another user's queue as mine.
       const items = await getQueuedForRoom(roomId, user.id);
       if (items.length === 0) return;
-      // Audit-5 B2-LOW: `!room` used to defer EVERY entry silently
+      // `!room` used to defer EVERY entry silently
       // forever when the room query had ERRORED (deleted room, RLS
       // denial) — no count, no quarantine, no toast. A still-LOADING
-      // room is different: defer uncounted (M27 — the room-resolved
+      // room is different: defer uncounted (the room-resolved
       // flush retries). An ERRORED room never resolves by waiting,
       // so count the defer like a rejection: at OUTBOX_MAX_FAILURES
       // the entry quarantines (user-gated Retry/Delete) with the
@@ -1428,35 +1428,35 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         // Quarantined entries are user-gated — automatic flushes skip
         // them (Retry re-arms them).
         if (item.quarantined) continue;
-        // Audit-3 A4-N35: path of a file uploaded by THIS flush
+        // Path of a file uploaded by THIS flush
         // attempt — cleaned up in the catch if the send then fails.
         let uploadedPath: string | null = null;
         try {
           if (item.type === "text") {
-            // Audit-2 M27: room === undefined is NOT "not E2EE" —
+            // Room === undefined is NOT "not E2EE",
             // maybeEncrypt would send plaintext into a possibly-E2EE
             // room and eat a poison count. Defer until the room
             // resolves; the room-resolved flush below retries it.
-            // Audit-5 B2-LOW: an ERRORED room counts toward
+            // An ERRORED room counts toward
             // quarantine (see deferForRoom); a loading one doesn't.
             if (!room) {
               await deferForRoom(item);
               continue;
             }
-            // Audit-2 M29: entries queued with encrypted: true
+            // Entries queued with encrypted: true
             // already hold an E2E1: envelope — send as-is, never
             // re-encrypt. Legacy entries (no flag) are encrypted
             // here, as before.
             const body = item.encrypted ? item.body : await maybeEncrypt(item.body);
-            // Audit-3 A4-N4: the entry id IS the idempotency key.
+            // The entry id IS the idempotency key.
             await send({ data: { roomId, body, type: "text", clientId: item.id } });
           } else if (item.fileBlob) {
-            // Audit-2 M27: attachments are never encrypted — never
+            // Attachments are never encrypted, never
             // upload one into an E2EE room. An entry can only get
             // here via the pre-room-load window the composer now
             // blocks, so quarantine it (never sendable) with a
             // specific message instead of poison-counting it.
-            // Audit-5 B2-LOW: same counted defer for an ERRORED room.
+            // Same counted defer for an ERRORED room.
             if (!room) {
               await deferForRoom(item);
               continue;
@@ -1483,7 +1483,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
             });
             const meta = await uploadAttachment(file, { roomId, userId: user.id });
             uploadedPath = meta.path;
-            // Audit-3 A4-N4: the entry id IS the idempotency key.
+            // The entry id IS the idempotency key.
             const sendRes = await send({
               data: {
                 roomId,
@@ -1493,7 +1493,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
                 clientId: item.id,
               },
             });
-            // Audit-4 L13: a deduped send means the ORIGINAL attempt's
+            // A deduped send means the ORIGINAL attempt's
             // message (referencing the FIRST upload's path) already
             // exists — the file THIS flush just uploaded is referenced
             // by nothing. Delete it (best-effort, same server fn as
@@ -1509,7 +1509,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
               uploadedPath = null;
             }
           } else {
-            // M11: non-text entry with no file blob (IndexedDB eviction /
+            // Non-text entry with no file blob (IndexedDB eviction /
             // corrupt queue write) — NEVER delete it silently. Keep it
             // in the outbox, warn the user, and continue with the rest
             // of the queue: a broken entry must not vanish unsent, and
@@ -1525,10 +1525,10 @@ function RoomPageInner({ roomId }: { roomId: string }) {
             }
             continue;
           }
-          // Audit-3 A4-N22: removal has its OWN try/catch — a remove
+          // Removal has its OWN try/catch, a remove
           // failure after a successful send must never land in the
           // send-error catch below (poison-count / re-send). The next
-          // flush re-sends, the A4-N4 clientId dedupe returns
+          // flush re-sends, the clientId dedupe returns
           // { duplicate: true }, and removal is retried then.
           try {
             await removeQueuedMessage(item.id);
@@ -1540,13 +1540,13 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           }
           sentAny = true;
         } catch (err) {
-          // Audit-3 A4-N35: best-effort cleanup of a partial upload —
+          // Best-effort cleanup of a partial upload,
           // a failed send after a successful upload orphans the file
           // (the next flush uploads fresh under a NEW path, so this
           // path is referenced by nothing).
           if (uploadedPath) {
             try {
-              // Audit-3 A8-N17: storage deletes go through the
+              // Storage deletes go through the
               // server fn (client DELETE policy dropped) — only
               // own unreferenced files are deleted.
               await deleteOwnFile({ data: { path: uploadedPath } });
@@ -1554,7 +1554,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
               // best-effort — an orphaned file is storage waste, not data loss
             }
           }
-          // Audit-3 A4-N5: a rate-limited flush is TRANSIENT —
+          // A rate-limited flush is TRANSIENT,
           // pause and retry on the next tick. Counting it as poison
           // would quarantine legitimate queued messages just because
           // the burst hit the send cap.
@@ -1563,16 +1563,16 @@ function RoomPageInner({ roomId }: { roomId: string }) {
             console.warn("Outbox flush paused (rate-limited):", err);
             break;
           }
-          // M106: a permanently-too-long item must not block the whole
-          // queue behind it (and must not be deleted silently, per
-          // M11) — warn once and skip it; it stays queued.
-          // Audit-4 L14: NO `continue` here — a permanently-too-long
+          // A permanently-too-long item must not block the whole
+          // queue behind it (and must not be deleted silently),
+          // warn once and skip it; it stays queued.
+          // NO `continue` here, a permanently-too-long
           // entry can NEVER send, so skipping it without counting
           // left it queued forever with a "will send when online"
           // bubble and only a once-per-mount toast. Fall through to
           // the shared poison counting below (classifyFlushError
           // returns "poison" for this error) so it quarantines at
-          // the cap. M11 still holds: quarantined entries are never
+          // the cap. Still holds: quarantined entries are never
           // deleted silently — they stay queued, user-gated
           // Retry/Delete. The quarantine toast below is suppressed
           // for this entry because the specific warning above
@@ -1626,7 +1626,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
   const flushQueueRef = useRef(flushQueue);
   flushQueueRef.current = flushQueue;
 
-  // Audit-2 H9: retry on a timer + on window focus / tab-visible, not
+  // Retry on a timer + on window focus / tab-visible, not
   // only on the online event (which can be missed while backgrounded).
   // flushQueue no-ops while a flush is already running, and returns
   // early on an empty queue (no 30s re-render churn).
@@ -1651,8 +1651,8 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [netOnline, roomId]);
 
-  // Audit-2 H9: user escape hatches for queued messages. Delete is
-  // explicit (never silent, per M11). Retry re-arms a quarantined
+  // User escape hatches for queued messages. Delete is
+  // explicit (never silent). Retry re-arms a quarantined
   // entry (counters reset) and flushes immediately.
   const deleteQueued = async (id: string) => {
     await removeQueuedMessage(id).catch(() => null);
@@ -1668,7 +1668,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     if (netOnline) void flushQueue();
-    // Audit-2 M27: flush again when the room resolves — items
+    // Flush again when the room resolves, items
     // deferred while room was undefined must not wait for the
     // 30s interval. is_e2ee (not the room object) is the dep so
     // room refetches with the same flag don't re-trigger.
@@ -1677,10 +1677,10 @@ function RoomPageInner({ roomId }: { roomId: string }) {
 
   const onSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Audit-2 M31: the composer is hidden when the room failed to
+    // The composer is hidden when the room failed to
     // load — belt-and-braces guard if onSend is ever reached anyway.
     if (roomError) return;
-    // Audit-3 A4-N12: same "room still loading" guard as onFiles /
+    // Same "room still loading" guard as onFiles /
     // onVoiceSend — a send while `room` is undefined used to post
     // plaintext into an E2EE room (server backstop rejected it, but
     // the user got an error toast and had to re-send).
@@ -1688,12 +1688,12 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       toast.error("Room is still loading — please wait.");
       return;
     }
-    // M10: double-submit guard — a ref (see above), not the `sending` state.
+    // Double-submit guard, a ref (see above), not the `sending` state.
     if (sendingRef.current) return;
     const text = body.trim();
     if (!text || !user) return;
     sendingRef.current = true;
-    // Audit-3 A4-N4: ONE idempotency key per logical message,
+    // ONE idempotency key per logical message,
     // generated before the first attempt. The online send AND the
     // transient-failure queue path use the SAME key — if the send
     // inserted but its response was lost, the flush dedupes instead
@@ -1703,7 +1703,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       // Offline → queue it; it auto-sends when connectivity returns.
       if (!netOnline) {
         try {
-          // Audit-2 M29: encrypt at queue time, never queue plaintext
+          // Encrypt at queue time, never queue plaintext
           // for an E2EE room (refuse-and-warn when keys are unreachable).
           const prepared = await encryptForQueue(text);
           if (!prepared) {
@@ -1723,7 +1723,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         } catch (err) {
           toast.error(err instanceof OutboxFullError ? err.message : "Could not queue message (storage unavailable).");
         }
-        // M13: sent (queued) → no longer typing.
+        // Sent (queued) → no longer typing.
         clearTyping();
         return;
       }
@@ -1731,7 +1731,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       try {
         await send({ data: { roomId, body: await maybeEncrypt(text), type: "text", clientId } });
         setBody("");
-        // M13: sent → no longer typing.
+        // Sent → no longer typing.
         clearTyping();
         // Don't rely solely on realtime for our own message — refresh now.
         qc.invalidateQueries({ queryKey: ["messages", roomId] });
@@ -1740,14 +1740,14 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           // Never silently downgrade an E2EE room to plaintext.
           toast.error(`${err.message} — message not sent.`, { duration: 6000 });
         } else if (classifyFlushError(err) === "transient") {
-          // Audit-2 H14: navigator.onLine was true but the server is
+          // Navigator.onLine was true but the server is
           // actually unreachable (captive portal, LAN without
           // internet, Supabase outage, DNS failure). Don't just toast
           // and drop the send — queue it like the offline branch so it
           // auto-sends when connectivity returns. Server rejections
           // (non-transient) are NOT queued: they would fail again.
           try {
-            // Audit-2 M29: encrypt at queue time (same as the
+            // Encrypt at queue time (same as the
             // offline branch) — never queue plaintext for E2EE.
             const prepared = await encryptForQueue(text);
             if (!prepared) {
@@ -1760,7 +1760,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
               body: prepared.body,
               type: "text",
               encrypted: prepared.encrypted,
-              // Audit-3 A4-N4: SAME key as the failed send attempt.
+              // SAME key as the failed send attempt.
               id: clientId,
             });
             setBody("");
@@ -1771,7 +1771,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           } catch (err) {
             toast.error(err instanceof OutboxFullError ? err.message : "Could not queue message (storage unavailable).");
           }
-          // M13: sent (queued) → no longer typing.
+          // Sent (queued) → no longer typing.
           clearTyping();
         } else {
           toast.error(err instanceof Error ? err.message : "Could not send");
@@ -1793,7 +1793,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     if (e.target) e.target.value = "";
     if (!files.length || !user) return;
     // Attachments are NOT encrypted yet — never let one slip into a 🔒 room.
-    // Audit-2 M27: room === undefined is NOT "not E2EE" — the room query
+    // Room === undefined is NOT "not E2EE", the room query
     // may simply not have resolved yet. Block until it does.
     if (!room) {
       toast.error("Room is still loading — please wait.");
@@ -1803,7 +1803,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       toast.error("Attachments aren't encrypted yet in encrypted rooms.");
       return;
     }
-    // M10: same double-submit guard as onSend — a second file pick
+    // Same double-submit guard as onSend, a second file pick
     // while an upload batch is in flight must not start a duplicate
     // batch. A deliberate pick during an upload gets a visible toast
     // (not a silent drop) so the user can re-pick after it finishes.
@@ -1812,7 +1812,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       return;
     }
     uploadingRef.current = true;
-    // Audit-2 H13: the ref reset lives in `finally` — the old code reset
+    // The ref reset lives in `finally`, the old code reset
     // it on the fall-through path, so a cleanup failure (below) skipped
     // it and wedged every later pick until remount.
     try {
@@ -1851,7 +1851,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           );
           continue;
         }
-        // Audit-3 A4-N4: ONE idempotency key per logical file
+        // ONE idempotency key per logical file
         // message — the send AND the transient-failure queue path
         // use the SAME key (see onSend).
         const clientId = crypto.randomUUID();
@@ -1881,14 +1881,14 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           qc.invalidateQueries({ queryKey: ["messages", roomId] });
           toast.success(`Uploaded ${meta.name} (${formatBytes(meta.size)})`);
         } catch (err) {
-          // Audit-2 H13: cleanup is guarded — if remove() itself
+          // Cleanup is guarded, if remove() itself
           // rejects (network drop, the common case when the upload
           // just failed), the exception must NOT propagate and wedge
           // uploadingRef. The orphaned file is unreachable via the
-          // app (same as M1).
+          // app.
           if (uploadedPath) {
             try {
-              // Audit-3 A8-N17: storage deletes go through the
+              // Storage deletes go through the
               // server fn (client DELETE policy dropped).
               await deleteOwnFile({ data: { path: uploadedPath } });
             } catch {
@@ -1896,12 +1896,12 @@ function RoomPageInner({ roomId }: { roomId: string }) {
             }
           }
           if (classifyFlushError(err) === "transient") {
-            // Audit-2 H14: navigator.onLine was true but the server is
+            // Navigator.onLine was true but the server is
             // actually unreachable — queue the file (blob still in
             // hand) instead of making the user re-pick it. The flush
             // re-uploads from the blob. Server rejections
             // (quota / 401 / 403 / ...) are NOT queued.
-            // Audit-5 B2-LOW: queueing ONLY this file and continuing
+            // Queueing ONLY this file and continuing
             // sent the later files directly — the queued file then
             // arrived AFTER them (arrival order != pick order).
             // Queue this file AND every remaining file in pick
@@ -1923,7 +1923,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
                   fileMime: f.type,
                   fileSize: f.size,
                   fileBlob: f,
-                  // Audit-3 A4-N4: the failed send keeps its SAME key.
+                  // The failed send keeps its SAME key.
                   ...(f === file ? { id: clientId } : {}),
                 });
               }
@@ -1970,7 +1970,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     setRecording(false);
     if (!user) return;
     // Voice notes are attachments → not encrypted yet.
-    // Audit-2 M27: room === undefined is NOT "not E2EE" — block
+    // Room === undefined is NOT "not E2EE", block
     // until the room query resolves (same as onFiles).
     if (!room) {
       toast.error("Room is still loading — please wait.");
@@ -1980,21 +1980,21 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       toast.error("Voice messages aren't encrypted yet in encrypted rooms.");
       return;
     }
-    // Audit-3 A1-L34: same 1 GB cap as the attachment queue (onFiles) —
+    // Same 1 GB cap as the attachment queue (onFiles),
     // the offline + transient-failure queue paths had no check. One
     // check here covers both queue sites and the online upload.
     if (file.size > MAX_FILE_BYTES) {
       toast.error("Voice message exceeds the 1 GB limit.");
       return;
     }
-    // M10: same double-submit guard — a double-tap on voice send
+    // Same double-submit guard, a double-tap on voice send
     // must not send the same voice note twice.
     if (uploadingRef.current) {
       toast.info("Upload in progress — please wait.");
       return;
     }
     uploadingRef.current = true;
-    // Audit-2 H13: same as onFiles — ref reset in `finally`, cleanup guarded.
+    // Same as onFiles, ref reset in `finally`, cleanup guarded.
     try {
       // Offline → queue the voice note; it uploads + sends on reconnect.
       if (!netOnline) {
@@ -2021,7 +2021,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       setUploadSize(file.size);
       setUploadedBytes(0);
       setUploadPct(0);
-      // Audit-3 A4-N4: ONE idempotency key per logical voice
+      // ONE idempotency key per logical voice
       // message — the send AND the transient-failure queue path
       // use the SAME key (see onSend).
       const clientId = crypto.randomUUID();
@@ -2046,11 +2046,11 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         });
         qc.invalidateQueries({ queryKey: ["messages", roomId] });
       } catch (err) {
-        // Audit-2 H13: guarded cleanup (see onFiles) — a failing
+        // Guarded cleanup (see onFiles), a failing
         // remove() must not wedge uploadingRef.
         if (uploadedPath) {
           try {
-            // Audit-3 A8-N17: storage deletes go through the
+            // Storage deletes go through the
             // server fn (client DELETE policy dropped).
             await deleteOwnFile({ data: { path: uploadedPath } });
           } catch {
@@ -2058,7 +2058,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           }
         }
         if (classifyFlushError(err) === "transient") {
-          // Audit-2 H14: same as onFiles — queue the voice note
+          // Same as onFiles, queue the voice note
           // (blob still in hand) instead of losing it.
           try {
             await queueMessage({
@@ -2070,7 +2070,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
               fileMime: file.type,
               fileSize: file.size,
               fileBlob: file,
-              // Audit-3 A4-N4: SAME key as the failed send attempt.
+              // SAME key as the failed send attempt.
               id: clientId,
             });
             await refreshQueue();
@@ -2094,18 +2094,18 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     }
   };
 
-  // Audit-2 M21: the server enforces a 5-minute edit/delete window
+  // The server enforces a 5-minute edit/delete window
   // (RLS — expired saves fail). Mirror it on the client so expired
   // Edit/Delete buttons never appear. The server stays the
   // authority (clock skew can still make a shown button fail).
-  // Audit-5 B2-LOW: judge the window with the skew-corrected now —
+  // Judge the window with the skew-corrected now,
   // created_at is server-stamped; a raw Date.now() on a skewed
   // client clock hid buttons early (or showed them past expiry).
   const MESSAGE_MODIFY_WINDOW_MS = 5 * 60 * 1000;
   const withinModifyWindow = (m: Message) =>
     serverAlignedNowMs() - new Date(m.created_at).getTime() < MESSAGE_MODIFY_WINDOW_MS;
 
-  // Audit-2 M21: Delete asks first — a one-tap delete was
+  // Delete asks first, a one-tap delete was
   // unrecoverable. The dialog holds the target id; confirming runs
   // the server call below.
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -2115,7 +2115,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     if (!id) return;
     setDeleteTargetId(null);
     try {
-      // M1: the delete succeeded even if the attachment cleanup failed
+      // The delete succeeded even if the attachment cleanup failed
       // (attachmentCleaned=false = orphaned file, unreachable via the
       // app). Invalidate regardless — the message is gone.
       const res = await del({ data: { messageId: id } });
@@ -2152,7 +2152,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     setMenu({
       messageId: m.id,
       body,
-      // Audit-3 A4-N19: Copy disabled for every placeholder body
+      // Copy disabled for every placeholder body
       // (decrypting + both terminal ones) — see isPlaceholderBody.
       copyDisabled: isPlaceholderBody(body),
       x,
@@ -2179,7 +2179,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
 
   /** Open the inline editor with the readable text (never ciphertext). */
   const openEditor = (m: Message) => {
-    // Audit-2 M21: don't let the user type an edit the server will
+    // Don't let the user type an edit the server will
     // reject (stale menu / toolbar opened before the window closed).
     if (!withinModifyWindow(m)) {
       toast.error("Edit window expired — messages can only be edited within 5 minutes.");
@@ -2195,7 +2195,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     setEditBody(displayBodyFor(m) ?? "");
   };
 
-  // Audit-2 L32: double-submit guard, same ref pattern as the send
+  // Double-submit guard, same ref pattern as the send
   // path (`sendingRef`) — a state flag would go stale across a fast
   // double-Save (async setState), firing two editMessage calls.
   const editingRef = useRef(false);
@@ -2253,7 +2253,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
     // call the peer back with the same type. No reactions / context menu.
     if (m.type === "call") {
       const info = parseCallMessage(m.body);
-      // Audit-3 A4-N33: fixed label on parse failure, never raw body.
+      // Fixed label on parse failure, never raw body.
       const summary = info ? callMessageSummary(info) : "Call";
       const icon = info ? callMessageIcon(info.type) : "📞";
       const arrow = mine ? "↗" : "↙";
@@ -2479,7 +2479,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       }}
     >
       {/* Header */}
-      {/* Audit-3 A6-N3: viewport-fit=cover lets content slide under the
+      {/* Viewport-fit=cover lets content slide under the
           notch/status bar — the list topbar accounts for safe-area-inset-top
           but this header didn't, so back/avatar/name/call buttons sat
           under the notch. max() keeps the py-2 8px on desktop (inset 0)
@@ -2503,7 +2503,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           onKeyDown={
             room?.is_dm && dmPartner
               ? (e) => {
-                  // Audit-6 B-D4: role="button" must be keyboard
+                  // Role="button" must be keyboard
                   // operable — Enter/Space opens the profile, same
                   // as the click (it was unreachable by keyboard).
                   if (e.key === "Enter" || e.key === " ") {
@@ -2615,7 +2615,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         className="smooth-scroll min-h-0 flex-1 overflow-y-auto px-3.5 py-5 sm:px-6 md:px-[8%] md:pb-2.5 md:pt-6"
         aria-live="polite"
       >
-        {/* M12: explicit affordance for older history (auto-fetch on
+        {/* Explicit affordance for older history (auto-fetch on
             scroll-up also runs). Hidden once the oldest page is loaded. */}
         {hasNextPage && !isLoading && (
           <div className="mb-4 flex justify-center">
@@ -2677,7 +2677,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
                     <div className="max-w-[75%] rounded-2xl rounded-br-md bg-primary/60 px-3.5 py-2 text-primary-foreground opacity-80">
                       <p className="text-[15px] leading-relaxed break-words">
                         {q.type === "text"
-                          ? // Audit-2 M29: an encrypted queued body is an
+                          ? // An encrypted queued body is an
                             // E2E1: envelope — never render it raw.
                             q.encrypted
                             ? "🔒 Encrypted message"
@@ -2692,7 +2692,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
                             : "Queued — will send when online"}
                         </span>
                       </div>
-                      {/* Audit-2 H9: user escape hatches — Delete on every
+                      {/* User escape hatches, Delete on every
                           queued bubble, Retry on quarantined ones. */}
                       <div className="mt-1 flex items-center justify-end gap-3 text-[11px] font-medium">
                         {q.quarantined && (
@@ -2761,7 +2761,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
             </div>
           </div>
         )}
-        {/* Audit-2 M31: hide the composer when the room failed to
+        {/* Hide the composer when the room failed to
             load (deleted / no access) — the error pane already
             offers Try again / Back to chats. The upload progress
             bar above stays visible: it reflects an in-flight
@@ -2813,7 +2813,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
                   sendTyping();
                 }}
                 onBlur={(e) => {
-                  // Audit-2 L35: don't clear typing when focus just
+                  // Don't clear typing when focus just
                   // moves WITHIN the composer — clicking attach /
                   // media / send / voice buttons blurs the input but
                   // the user is still composing. Only clear when
@@ -2867,7 +2867,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
       {/* WhatsApp-style message menu */}
       <MessageMenu
         menu={
-          // Audit-2 L33: the menu's body is a snapshot from open time —
+          // The menu's body is a snapshot from open time,
           // re-derive it live so Copy enables with the real text if
           // decryption lands while the menu is still open (instead of
           // staying disabled until the menu is reopened). A deleted
@@ -2890,7 +2890,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         onDelete={(id) => onDelete(id)}
         onInfo={(id) => {
           const msg = messages?.find((x) => x.id === id);
-          // M14: Info only for my own messages (defense-in-depth — the
+          // Info only for my own messages (defense-in-depth, the
           // menu already hides Info for others' messages).
           if (msg && msg.user_id === user?.id) setInfoMsg(msg);
         }}
@@ -2901,7 +2901,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
         open={profileUserId !== null}
         onOpenChange={(o) => !o && setProfileUserId(null)}
       />
-      {/* Audit-2 M21: Delete asks first (see onDelete / confirmDeleteMessage). */}
+      {/* Delete asks first (see onDelete / confirmDeleteMessage). */}
       <Dialog open={deleteTargetId !== null} onOpenChange={(o) => !o && setDeleteTargetId(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -2930,7 +2930,7 @@ function RoomPageInner({ roomId }: { roomId: string }) {
           {infoMsg && (
             <div className="space-y-4">
               <p className="rounded-xl bg-secondary px-3 py-2 text-sm break-words">
-                {/* M16: render the DISPLAY body (decrypted in E2EE rooms),
+                {/* Render the DISPLAY body (decrypted in E2EE rooms),
                     not the raw body — the old code showed the E2E1:
                     ciphertext blob as if it were the message text. */}
                 {displayBodyFor(infoMsg) || (

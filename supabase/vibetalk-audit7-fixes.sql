@@ -1,17 +1,17 @@
 -- =====================================================================
--- VibeTalk — Audit-7 supplementary SQL (2026-10-20)
--- Four small database-side companions to the Audit-7 code fixes:
---   §1 (B1) partial unique index closing the attachment-gate race
---   §2 (G6) validate_e2e_public_key: revoke anon/PUBLIC execute
---   §3 (G7) profiles_public: avatar column gated by can_view_avatar
---   §4 (G5) profiles_public: revoke the implicit anon SELECT so the
+-- VibeTalk supplementary SQL (2026-10-20)
+-- Four small database-side companions to the code fixes:
+-- §1 partial unique index closing the attachment-gate race
+-- §2 validate_e2e_public_key: revoke anon/PUBLIC execute
+-- §3 profiles_public: avatar column gated by can_view_avatar
+-- §4 profiles_public: revoke the implicit anon SELECT so the
 --           grants match the file's stated authenticated-only intent
 -- Every statement is idempotent — safe to re-run.
 -- =====================================================================
 
 
 -- ---------------------------------------------------------------------
--- §1 (Audit-7 B1) — one attachment file, one message: DB backstop.
+-- §1: one attachment file, one message: DB backstop.
 -- The sendMessage gate (chat.functions.ts) now error-checks its
 -- lookup, but two SIMULTANEOUS sends of the same path can both pass
 -- a SELECT-then-INSERT check. This partial unique index makes the
@@ -34,9 +34,9 @@ create unique index if not exists messages_attachment_url_uniq
 
 
 -- ---------------------------------------------------------------------
--- §2 (Audit-7 G6) — validate_e2e_public_key was anonymously
+-- §2: validate_e2e_public_key was anonymously
 -- executable (Supabase's default PUBLIC execute grant; the function
--- is a pure P-256 validator, so the exposure is information-only —
+-- is a pure P-256 validator, so the exposure is information-only,
 -- but nothing outside the database ever calls it directly).
 -- Its ONLY callers are the two BEFORE triggers on profiles
 -- (prevent_bad_e2e_key / prevent_bad_e2e_key_insert), which run as
@@ -49,7 +49,7 @@ grant execute on function public.validate_e2e_public_key(text) to authenticated;
 
 
 -- ---------------------------------------------------------------------
--- §3 (Audit-7 G7) — profiles_public exposed the avatar_url PATH of
+-- §3: profiles_public exposed the avatar_url PATH of
 -- a PRIVATE profile to anyone (including anon): the view's avatar
 -- case checked only the per-section flag (is_avatar_public), while
 -- the storage-side gate can_view_avatar ALSO requires the profile
@@ -117,7 +117,7 @@ grant select on public.profiles_public to service_role;
 
 
 -- ---------------------------------------------------------------------
--- §4 (Audit-7 G5) — profiles_public was readable by anon even
+-- §4: profiles_public was readable by anon even
 -- though every grant line in the canonical SQL names only
 -- authenticated + service_role: Supabase's schema default
 -- privileges silently add an anon SELECT on new public-schema

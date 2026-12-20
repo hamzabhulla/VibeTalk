@@ -60,7 +60,7 @@ export function MembersDialog({
   const join = useServerFn(joinRoom);
   const users = useServerFn(listUsers);
 
-  // Audit-2 L34: read the query's loading/error state — the old code
+  // Read the query's loading/error state, the old code
   // only read `data`, so while members were still loading (or the
   // load had FAILED) `members` was undefined, `isMember` defaulted
   // to false, and an EXISTING member was offered a Join button for
@@ -76,7 +76,7 @@ export function MembersDialog({
     enabled: open,
   });
   const membershipKnown = !membersLoading && !membersError;
-  // Audit-3 A4-N24: the Add-member picker searches SERVER-side
+  // The Add-member picker searches SERVER-side
   // (debounced) instead of filtering a capped client-side list —
   // past the first 100 users, nobody was addable at all.
   const [addSearch, setAddSearch] = useState("");
@@ -98,7 +98,7 @@ export function MembersDialog({
 
   const memberIds = new Set((members ?? []).map((m) => m.user_id));
   const isMember = currentUserId ? memberIds.has(currentUserId) : false;
-  // Audit-3 A4-N31: the server also authorises the fallback manager —
+  // The server also authorises the fallback manager,
   // the oldest remaining member when no live creator remains
   // (creator left without transfer, or creator's account deleted).
   // The UI must surface Add/Remove to them too, not just to isCreator.
@@ -146,7 +146,7 @@ export function MembersDialog({
       setConfirmRemove(null);
       refresh();
       if (leaving) {
-        // Audit-2 H12: never leave the room page mounted after a
+        // Never leave the room page mounted after a
         // self-leave — its composer would keep sending into a room
         // the user is no longer in (all sends fail server-side).
         setOpen(false);
@@ -157,7 +157,7 @@ export function MembersDialog({
     }
   };
 
-  // Audit-2 H12: creator self-leave hands created_by to the oldest
+  // Creator self-leave hands created_by to the oldest
   // remaining member (server-side transferCreatorOnLeave) — name that
   // successor in the confirm dialog so the transfer is visible, not
   // silent. No remaining members = the room is left empty.
@@ -256,7 +256,7 @@ export function MembersDialog({
                   className="h-8 w-8"
                   onClick={(e) => {
                     e.stopPropagation();
-                    // Audit-2 H12: every remove / leave asks first —
+                    // Every remove / leave asks first,
                     // destructive actions never fire on a bare tap.
                     setConfirmRemove(m);
                   }}
@@ -311,7 +311,7 @@ export function MembersDialog({
                 <UserPlus className="h-4 w-4" /> Add
               </Button>
             </div>
-            {/* Audit-3 A4-N34: private-profile users are hidden from
+            {/* Private-profile users are hidden from
                 the candidate list by design (listUsers) — say so
                 instead of leaving the creator guessing. */}
             <p className="mt-2 text-xs text-muted-foreground">
@@ -322,7 +322,7 @@ export function MembersDialog({
       </DialogContent>
       </Dialog>
 
-      {/* Audit-2 H12: confirm every remove / leave. Creator self-leave
+      {/* Confirm every remove / leave. Creator self-leave
           names the successor (server auto-transfer to the oldest
           remaining member); sole-member creator leave empties the room. */}
       <Dialog
@@ -345,7 +345,7 @@ export function MembersDialog({
                       creator and can manage members and delete the room.
                     </>
                   ) : !membershipKnown ? (
-                    // Audit-3 A4-N17: the member list failed to load —
+                    // The member list failed to load,
                     // never claim the room will be empty; the server
                     // transfers to the live oldest member.
                     <>

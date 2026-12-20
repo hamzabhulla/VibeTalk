@@ -1,44 +1,44 @@
 -- =====================================================================
--- VibeTalk — AUDIT FIXES (2026-10-18 full audit, one section per finding)
+-- VibeTalk database fixes (2026-10-18, one section per fix)
 -- =====================================================================
 -- Run this WHOLE file in the Supabase SQL Editor
 -- (project fkxgyhnivsaijzwpwpjf) AFTER supabase/vibetalk-all-pending.sql.
--- Then run vibetalk-audit2-fixes.sql — it is MANDATORY (several
--- policies/triggers live ONLY there, e.g. §H27 messages/reactions).
+-- Then run vibetalk-audit2-fixes.sql, it is MANDATORY (several
+-- policies/triggers live ONLY there, e.g. Messages/reactions).
 -- Safe to re-run: every statement is idempotent
 -- (IF NOT EXISTS / DROP POLICY IF EXISTS / DO-block guards).
 --
--- Each section is ONE audit finding (C1, C2, H1, ...). The app code
+-- Each section covers one fix. The app code
 -- already enforces these rules in its server functions; this file puts
 -- the SAME rules at the database boundary (RLS / triggers / constraints),
 -- because RLS is the real boundary — direct PostgREST/RPC calls bypass
 -- server-function checks entirely.
 --
--- Nothing here deletes user data. Role-system cleanup (H1/H2) deletes
+-- Nothing here deletes user data. Role-system cleanup deletes
 -- only privilege rows, never profiles/messages/rooms.
 -- =====================================================================
 
 
 -- =====================================================================
--- C1. E2EE enforcement at the RLS boundary
+-- E2EE enforcement at the RLS boundary
 -- =====================================================================
--- Finding: sendMessage (server fn) rejects non-E2E1: bodies in E2EE
+-- Problem: sendMessage (server fn) rejects non-E2E1: bodies in E2EE
 -- rooms, but RLS messages_insert_own had no E2EE condition — any valid
 -- JWT could insert plaintext directly into an E2EE room via PostgREST.
 -- Same class: reactions_insert_own had no room check at all;
 -- receipts_write_own had no room check.
 --
--- Fix (audit-3 A8-N5 hygiene): the messages + reactions policies that
--- used to live here now live ONLY in vibetalk-audit2-fixes.sql §H27
+-- Fix (hygiene): the messages + reactions policies that
+-- used to live here now live ONLY in vibetalk-audit2-fixes.sql
 -- (membership-gated is_room_member version). Defining them here too
--- meant re-running this file after audit2 REVERTED H27. The receipts
--- policy below STAYS here — §H27 does not define it, and deleting it
+-- meant re-running this file after REVERTED. The receipts
+-- policy below STAYS here, does not define it, and deleting it
 -- would silently drop the receipts membership check.
 -- The server fns use the RLS client (context.supabase), so the
 -- legitimate paths were traced against the new policies:
---   - legit E2EE send: body IS E2E1: + attachment NULL -> passes (H27).
---   - legit non-E2EE send: is_e2ee false -> passes (H27).
---   - legit react: member of the room -> passes (H27).
+-- - legit E2EE send: body IS E2E1: + attachment NULL -> passes.
+-- - legit non-E2EE send: is_e2ee false -> passes.
+-- - legit react: member of the room -> passes.
 --   - legit mark-read: member -> passes (receipts, below).
 -- supabaseAdmin (server fns that use it) bypasses RLS and is unaffected.
 
@@ -47,10 +47,10 @@ alter table public.rooms
   add column if not exists is_e2ee boolean not null default false;
 
 -- 1) messages INSERT + 2) reactions INSERT: DELETED — now defined ONLY
--- in vibetalk-audit2-fixes.sql §H27. Do not re-add them here.
+-- in vibetalk-audit2-fixes.sql. Do not re-add them here.
 
 -- 3) receipts WRITE: must be a member of the room (matches the read policy).
--- (Sole definition — audit2 §H27 does not define this policy, so it stays here.)
+-- (Sole definition, does not define this policy, so it stays here.)
 do $$
 begin
   if exists (
@@ -79,9 +79,9 @@ end $$;
 
 
 -- =====================================================================
--- C2. Duplicate-DM race — advisory lock inside get_or_create_dm
+-- Duplicate-DM race, advisory lock inside get_or_create_dm
 -- =====================================================================
--- Finding: the RPC did SELECT (no room?) -> INSERT room + members with
+-- Problem: the RPC did SELECT (no room?) -> INSERT room + members with
 -- no mutual exclusion. Two concurrent calls both saw "no room" and both
 -- inserted -> two DM rooms for the same pair (double-tap / retry).
 --
@@ -134,9 +134,9 @@ grant execute on function public.get_or_create_dm(uuid) to authenticated;
 
 
 -- =====================================================================
--- H1. Role / admin system removed from the database
+-- Role / admin system removed from the database
 -- =====================================================================
--- Finding: app code never reads roles (admin was removed from the UI),
+-- Problem: app code never reads roles (admin was removed from the UI),
 -- but the DB still had the full role system: app_role enum, user_roles
 -- table, has_role(), handle_new_user() inserting a 'user' role per
 -- signup, and RLS policies granting admin/special privilege (read any
@@ -151,8 +151,8 @@ grant execute on function public.get_or_create_dm(uuid) to authenticated;
 -- user_roles table, and 'user' role rows grant nothing).
 -- Order matters: policies/functions are rewritten FIRST (so nothing
 -- references has_role), then the objects are dropped. claim_first_admin
--- (H2) is left in place here — it errors on call once user_roles is
--- gone (grants nothing) and is dropped by the H2 section below.
+-- is left in place here, it errors on call once user_roles is
+-- gone (grants nothing) and is dropped by the section below.
 --
 -- Behaviour change (intended): nobody has admin/special privilege any
 -- more. Private rooms are member-only, profiles are owner-only, room
@@ -171,8 +171,8 @@ as $$
 $$;
 
 -- 2) before_message_insert: the 5s rate limit applies to everyone now
--- (the admin exemption is gone). Ban/mute checks stay — M17 removes
--- those separately; H1 is scoped to role branches only.
+-- (the admin exemption is gone). Ban/mute checks stay, removes
+-- those separately; is scoped to role branches only.
 create or replace function public.before_message_insert()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
@@ -237,10 +237,10 @@ drop policy if exists "members_leave_self" on public.room_members;
 create policy "members_leave_self" on public.room_members for delete to authenticated
   using (auth.uid() = user_id);
 
--- members_join_self: SINGLE definition lives in §M104 below
+-- members_join_self: SINGLE definition lives in below
 -- (stricter: + is_dm check). The looser version that used to be here
--- is deleted (audit-2 H34 — one definition per policy, or a re-run
--- silently reverts the M104 tightening). Do NOT re-define it here.
+-- is deleted (one definition per policy, or a re-run
+-- silently reverts the tightening). Do NOT re-define it here.
 
 drop policy if exists "messages_delete_own_or_admin" on public.messages;
 drop policy if exists "messages_delete_own_recent" on public.messages;
@@ -260,17 +260,16 @@ create policy "messages_update_own_recent" on public.messages for update to auth
 drop policy if exists "tokens_admin_all" on public.tokens;
 
 -- 5) Drop the role objects. user_roles CASCADE drops its two policies.
--- Audit-5 HIGH-5: the LIVE members_join_self (migration
+-- The LIVE members_join_self (migration
 -- 20260625171256 §3 — the has_role admin/special branches) still
--- depends on has_role, and its single definition lives in §M104
--- BELOW (H1 deliberately does not redefine it). Drop it BEFORE the
+-- depends on has_role, and its single definition lives in
+-- BELOW (deliberately does not redefine it). Drop it BEFORE the
 -- DROP FUNCTION or Postgres refuses with 2BP01 (dependent object)
--- and the SQL editor stops here — everything after this line (H2,
--- H9, M13, M14, M17, M18, M52, M104, M105) would never apply,
--- including §M18's drop of the wide-open "Authenticated can read
--- chat attachments" storage policy. §M104 recreates the policy
+-- and the SQL editor stops here: everything after this line
+-- would never apply, including the drop of the wide-open "Authenticated can read
+-- chat attachments" storage policy. Recreates the policy
 -- (its DROP POLICY IF EXISTS keeps this idempotent), and the
--- H34 one-definition-per-policy rule is untouched.
+-- One-definition-per-policy rule is untouched.
 drop policy if exists "members_join_self" on public.room_members;
 drop table if exists public.user_roles cascade;
 drop function if exists public.has_role(uuid, public.app_role);
@@ -284,28 +283,28 @@ drop type if exists public.app_role;
 
 
 -- =====================================================================
--- H2. claim_first_admin() privilege-escalation RPC dropped
+-- claim_first_admin() privilege-escalation RPC dropped
 -- =====================================================================
--- Finding: the old /setup flow's RPC let ANY authenticated user call
+-- Problem: the old /setup flow's RPC let ANY authenticated user call
 -- supabase.rpc("claim_first_admin") and become admin (if no admin row
--- existed) — then all H1 role branches applied to them. The app never
+-- existed), then all role branches applied to them. The app never
 -- calls it (/setup was removed).
--- Fix: drop it. After H1, user_roles is already gone, so even before
+-- Fix: drop it. After, user_roles is already gone, so even before
 -- this section runs the function errors on call (grants nothing);
 -- this section removes the dangling function itself. No code calls it
 -- (grep-verified: only the migration definition + a stale types.ts
--- declaration, which H23's types regeneration will clean).
+-- declaration, which the types regeneration will clean).
 drop function if exists public.claim_first_admin();
 
 
 -- =====================================================================
--- H9. get_or_create_dm: private-profile block bypassed via direct RPC
+-- Get_or_create_dm: private-profile block bypassed via direct RPC
 -- =====================================================================
--- Finding: "Private profiles accept no new DMs" (is_public = false ->
+-- Problem: "Private profiles accept no new DMs" (is_public = false ->
 -- throw) lived ONLY in the server-fn wrapper. The RPC itself had no
 -- is_public check, so anyone with a Supabase JWT could call
 -- supabase.rpc("get_or_create_dm", {_other: <private-user>}) directly
--- and create the DM. Same TOCTOU shape as the C2 race.
+-- and create the DM. Same TOCTOU shape as the race.
 --
 -- Fix: the check moves INTO the RPC, under the advisory lock, right
 -- before the INSERT (so it is atomic — the target cannot flip to
@@ -314,7 +313,7 @@ drop function if exists public.claim_first_admin();
 -- is_public column does not exist yet (pending SQL not run), the
 -- target is treated as public. Grants persist across CREATE OR
 -- REPLACE; re-grant kept for safety. This is a full rewrite of the
--- C2 version (lock + early return + insert unchanged).
+-- Version (lock + early return + insert unchanged).
 create or replace function public.get_or_create_dm(_other uuid)
 returns uuid
 language plpgsql
@@ -343,7 +342,7 @@ begin
 
   if room is not null then return room; end if;
 
-  -- H9: private profiles accept no NEW DMs — enforced here, inside
+  -- Private profiles accept no NEW DMs, enforced here, inside
   -- the RPC, not only in the (bypassable) server-fn wrapper.
   if exists (
     select 1 from information_schema.columns
@@ -368,7 +367,7 @@ grant execute on function public.get_or_create_dm(uuid) to authenticated;
 
 
 -- =====================================================================
--- §M13 — typing_status write policy: require room membership.
+-- Typing_status write policy: require room membership.
 -- The old typing_write_own policy only checked auth.uid() = user_id, so
 -- a NON-member could upsert a typing row for any room and appear as
 -- "typing" to that room's readers. The read policy already required
@@ -395,11 +394,11 @@ WITH CHECK (
 
 
 -- =====================================================================
--- §M14 — messages.recipient_count: member-count snapshot at send time.
+-- Messages.recipient_count: member-count snapshot at send time.
 -- Without it, a member leaving drops the live member-count denominator
 -- and old messages retroactively become "seen by all" (✓✓) even though
 -- the leaver never read them. sendMessage sets this on insert;
--- isSeenByAll prefers it, falling back to the live count for pre-M14
+-- isSeenByAll prefers it, falling back to the live count for older
 -- messages (NULL). Idempotent.
 -- =====================================================================
 ALTER TABLE public.messages
@@ -407,20 +406,20 @@ ALTER TABLE public.messages
 
 
 -- =====================================================================
--- §M17 — before_message_insert: drop the ban/mute branches.
+-- Before_message_insert: drop the ban/mute branches.
 -- Moderation (admin / ban / mute) was removed from the app — there is
 -- no admin and no UI that explains a block. A stale banned=true or
 -- muted_until value in profiles used to silently block that user's
 -- sends via this trigger. Only the 5s rate limit (everyone) remains.
--- Overrides the H1 version of this function (this section runs after
--- H1 in this file). Idempotent: CREATE OR REPLACE.
+-- Overrides the version of this function (this section runs after
+-- In this file). Idempotent: CREATE OR REPLACE.
 -- =====================================================================
 CREATE OR REPLACE FUNCTION public.before_message_insert()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   last_msg timestamptz;
 BEGIN
-  -- Audit-3 A8-N23: call-type inserts are server-generated
+  -- Call-type inserts are server-generated
   -- (postCallMessage via supabaseAdmin, proof-bound by the call
   -- flow) — the 5s user-spam limit must not drop a call entry
   -- when the caller sent a chat message <5s earlier.
@@ -437,9 +436,9 @@ END; $$;
 
 
 -- =====================================================================
--- §M18 — canonical storage SELECT policy for chat-attachments.
+-- Canonical storage SELECT policy for chat-attachments.
 -- Two conflicting SELECT policies existed in migration history:
---  (a) permissive "Authenticated can read chat attachments" — ANY
+-- permissive "Authenticated can read chat attachments", ANY
 --      authenticated user could read ANY object (all attachments
 --      effectively public; signAvatar's privacy check was app-layer
 --      only and direct storage access bypassed it);
@@ -448,21 +447,21 @@ END; $$;
 --      <userId>/profile/<file>, foldername[2] = 'profile' (not a
 --      UUID), so ONLY the uploader passed and signAvatar failed for
 --      other users' avatars.
--- Because policies are OR-ed, (a) made (b) useless while it existed.
--- Fix: drop (a) entirely; recreate (b) with an explicit avatar
+-- Because policies are OR-ed, made (b) useless while it existed.
+-- Fix: drop entirely; recreate (b) with an explicit avatar
 -- carve-out (foldername[2] = 'profile'). The avatar path is only
 -- revealed via signAvatar, which enforces is_avatar_public at the app
 -- layer — the storage carve-out doesn't leak private avatars, it just
 -- stops the storage layer from breaking signAvatar for public ones.
 -- Idempotent: DROP POLICY IF EXISTS + CREATE.
 -- =====================================================================
--- Audit-6 G-B1: this policy is ALSO defined — stronger — by
--- vibetalk-audit4-fixes.sql §M29 (avatar branch gated on
+-- This policy is ALSO defined, stronger, by
+-- vibetalk-audit4-fixes.sql (avatar branch gated on
 -- can_view_avatar). The dual definition meant re-running THIS file
--- alone after audit4 silently reverted the private-avatar fix.
--- Guard (MEDIUM-6 convention): when can_view_avatar exists, audit4
+-- alone after silently reverted the private-avatar fix.
+-- Guard: when can_view_avatar exists,
 -- owns the policy — skip the legacy definition entirely. In the
--- documented order (this file runs BEFORE audit4) the guard is
+-- documented order (this file runs BEFORE) the guard is
 -- inert and the statements below run exactly as before.
 DO $$
 BEGIN
@@ -478,7 +477,7 @@ BEGIN
       AND (
         (storage.foldername(name))[1] = auth.uid()::text
         OR (
-          -- Audit-3 A8-N11: STRICT UUID regex — the old
+          -- STRICT UUID regex, the old
           -- '^[0-9a-fA-F-]{36}$' accepted any 36 hex/hyphen chars
           -- (e.g. wrong group lengths), and the ::uuid cast below
           -- then errored during policy evaluation for such objects.
@@ -494,8 +493,8 @@ END;
 $$;
 
 -- =====================================================================
--- §M52 — handle_new_user: whitespace/empty display_name -> fall back
--- to the email prefix (M52, defense-in-depth for the client-side
+-- Handle_new_user: whitespace/empty display_name -> fall back
+-- to the email prefix (defense-in-depth for the client-side
 -- trim().length check in register.tsx).
 --
 -- The trigger used COALESCE(meta->>'display_name', email-prefix,
@@ -504,7 +503,7 @@ $$;
 -- became "" (blank name in chat lists / initials fallbacks). The
 -- join path was already safe (server zod .trim().min(1)).
 --
--- NULLIF(TRIM(...), '') turns "" and "   " into NULL, so COALESCE
+-- NULLIF(TRIM, '') turns "" and " " into NULL, so COALESCE
 -- falls through to the email prefix. TRIM(NULL) = NULL, so a missing
 -- key still falls through. Idempotent; no user data is touched
 -- (only FUTURE signups get the fallback).
@@ -518,8 +517,8 @@ begin
 end; $$;
 
 -- ============================================================
--- §M104 — joinRoom TOCTOU: members_join_self was missing is_dm
--- The H1 policy already enforces is_private = false AT INSERT TIME
+-- JoinRoom TOCTOU: members_join_self was missing is_dm
+-- The policy already enforces is_private = false AT INSERT TIME
 -- (statement-atomic, so a public→private flip racing the join is
 -- correctly denied). But it did NOT check is_dm: a direct PostgREST
 -- insert (bypassing the joinRoom server fn, which blocks DMs) could
@@ -541,8 +540,8 @@ create policy "members_join_self" on public.room_members for insert to authentic
   );
 
 -- ============================================================
--- §M105 — createRoom atomicity: room + creator membership in one RPC
--- Finding: createRoom did two separate inserts (rooms, then
+-- CreateRoom atomicity: room + creator membership in one RPC
+-- Problem: createRoom did two separate inserts (rooms, then
 -- room_members) with no transaction/rollback. If the member insert
 -- failed (RLS, transient), the room survived with no members.
 --

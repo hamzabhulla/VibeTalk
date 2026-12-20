@@ -2,7 +2,7 @@
  * End-to-end encryption for text messages in E2EE group rooms.
  *
  * Cryptography (all WebCrypto, zero dependencies):
- *   - Identity: ECDH P-256 keypair per browser. Private key in IndexedDB
+ * - Identity: ECDH P-256 keypair per browser. Private key in IndexedDB
  *     (origin-scoped, never sent anywhere). Public key published to
  *     profiles.e2e_public_key so others can encrypt for you.
  *   - Per message: a fresh random AES-GCM-256 message key encrypts the text.
@@ -12,11 +12,11 @@
  *   - Wire format: `E2E1:` + base64url(JSON { v, s, n, c, k: { userId: { n, c } } }).
  *     The server stores this opaque string as messages.body — it can never
  *     read the plaintext.
- *   - Audit-2 H31 (v2 envelopes): the message ciphertext is AES-GCM-bound
+ * - (v2 envelopes): the message ciphertext is AES-GCM-bound
  *     to the room + sender (AAD = `vibetalk-e2ee-v2:<roomId>:<senderId>`),
  *     so a copied envelope fails authentication in any other room or
  *     under any other sender id (no replay / misattribution). v1
- *     envelopes (no `v`, pre-H31) still decrypt via the legacy path
+ * envelopes (no `v`, older) still decrypt via the legacy path
  *     (no AAD) so old history keeps working. The server validates
  *     envelope SHAPE on send/edit (validateE2EEnvelope) — garbage
  *     `E2E1:` blobs can no longer poison a room.
@@ -33,7 +33,7 @@
  *     were encrypted for the old keypair. The sender always wraps for their
  *     own LOCAL keypair, so their own sent messages always decrypt in the
  *     browser that sent them.
- *   - Audit-2 H11: a profile row holds ONE published key, so publishing is
+ * -: a profile row holds ONE published key, so publishing is
  *     deliberately rare — viewing an E2EE room or decrypting NEVER
  *     publishes (a second device merely opening the room used to rotate
  *     the profile key and break the first device's decryption). Publish
@@ -73,7 +73,7 @@ export function hasWrappedKey(body: string | null | undefined, userId: string): 
   }
 }
 
-/** Audit-3 A4-N20: true when the envelope can't even be parsed (bad
+/** True when the envelope can't even be parsed (bad
  *  base64 / bad JSON / no wrapped-key map) — a CORRUPT envelope, not a
  *  pre-join message. Callers map this to "Couldn't decrypt this
  *  message" instead of the misleading "Sent before you joined". */
@@ -93,7 +93,7 @@ const DB_NAME = "vibetalk-e2ee";
 const STORE = "keys";
 const IDB_KEY = (userId: string) => `keypair:${userId}`;
 
-// Audit-6 C-N4: ONE shared connection, cached — the old idb()
+// ONE shared connection, cached, the old idb()
 // opened a brand-new connection on EVERY operation and never
 // closed any of them (executed: 10 decryptBody calls -> 10
 // indexedDB.open(), 0 close() — handle churn on long decrypt
@@ -244,7 +244,7 @@ async function deriveKek(
 }
 
 /**
- * M5: validate a base64url P-256 uncompressed public-key point: exactly
+ * Validate a base64url P-256 uncompressed public-key point: exactly
  * 65 bytes, 0x04 prefix, and (x, y) on the curve y² = x³ - 3x + b (mod p).
  * BigInt arithmetic (no WebCrypto dependency — this also runs in the
  * publish server fn). A garbage key stored here would brick every other
@@ -278,7 +278,7 @@ export const publishE2EEKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ publicKey: z.string().min(10).max(500) }).parse(d))
   .handler(async ({ data, context }) => {
-    // M5: reject garbage keys at publish time — a malformed key would
+    // Reject garbage keys at publish time, a malformed key would
     // brick every other member's sends to any room this user is in.
     if (!isValidP256Point(data.publicKey)) {
       throw new Error("Invalid encryption key — not a valid P-256 public key.");
@@ -313,13 +313,13 @@ export const getRoomMemberKeys = createServerFn({ method: "POST" })
     const ids = (members ?? []).map((m) => m.user_id);
     if (ids.length === 0) return [] as { user_id: string; e2e_public_key: string | null; display_name: string }[];
     // e2e_public_key may not exist until the SQL runs — fall back to nulls.
-    // Audit-2 M63: the display_name is privacy-filtered with the same
-    // "Someone" rule as the profile view (C3) + the H30 gate — the
+    // The display_name is privacy-filtered with the same
+    // "Someone" rule as the profile view + the gate, the
     // names surface in E2EENotReadyError ("X hasn't set up encryption
     // yet"), so a private-name member's real name used to leak to the
     // whole room. is_name_public === false -> "Someone". is_public ===
     // false (hidden) + viewer is not an existing DM contact ->
-    // "Someone" (shared room does NOT count as contact, per H30).
+    // "Someone" (shared room does NOT count as contact).
     // Self always sees their own name. Pre-§4 (privacy columns
     // missing, 42703) falls back to the bare read below — the columns
     // default to public, matching the view's coalesce(..., true).
@@ -328,11 +328,11 @@ export const getRoomMemberKeys = createServerFn({ method: "POST" })
       .select("id, display_name, e2e_public_key, is_name_public, is_public")
       .in("id", ids);
     if (pErr) {
-      // Audit-3 A8-N6: fall back ONLY on 42703 (missing privacy
+      // Fall back ONLY on 42703 (missing privacy
       // columns — pre-SQL). Any other error fails CLOSED (throw):
-      // the bare read below has no is_name_public filter / H30
+      // the bare read below has no is_name_public filter /
       // gate, so a transient/RLS error must never downgrade to
-      // real names (the H35 rule every other privacy path uses).
+      // real names (the rule every other privacy path uses).
       if ((pErr as { code?: string }).code !== "42703") throw pErr;
       const { data: basic } = await supabaseAdmin
         .from("profiles")
@@ -345,7 +345,7 @@ export const getRoomMemberKeys = createServerFn({ method: "POST" })
       }));
     }
     // DM-contact check runs ONLY when a non-self member is hidden
-    // (same optimization as fetchPublicProfiles' H30 gate).
+    // (same optimization as fetchPublicProfiles' gate).
     const hiddenIds = (profiles ?? [])
       .filter((p) => p.id !== userId && (p as { is_public?: boolean }).is_public === false)
       .map((p) => p.id);
@@ -369,7 +369,7 @@ export const getRoomMemberKeys = createServerFn({ method: "POST" })
     }
     return (profiles ?? []).map((p) => {
       const isSelf = p.id === userId;
-      // Self always sees their own name (same as the C3 view's
+      // Self always sees their own name (same as the view's
       // `p.id = auth.uid()` branch); the filter is for OTHER members.
       const namePrivate = !isSelf && (p as { is_name_public?: boolean }).is_name_public === false;
       const hiddenFromViewer =
@@ -384,7 +384,7 @@ export const getRoomMemberKeys = createServerFn({ method: "POST" })
 
 export type LocalKeypair = {
   /**
-   * Audit-2 M67: the private key is stored as a NON-extractable
+   * The private key is stored as a NON-extractable
    * CryptoKey (IndexedDB structured-clone), NEVER as an exportable
    * JWK. Any script running on the app origin (XSS) could previously
    * read the JWK out of IndexedDB and decrypt the user's entire E2EE
@@ -398,13 +398,13 @@ export type LocalKeypair = {
   privateKey: CryptoKey;
   publicRaw: string;
   /**
-   * Audit-2 H11: whether this public key was successfully published to
+   * Whether this public key was successfully published to
    * profiles.e2e_public_key. `false` = generated but publish failed
-   * (retry on next send). `undefined` = legacy entry (pre-H11) — needs
-   * the Audit-3 A4-N8 verify against the server key (see
+   * (retry on next send). `undefined` = legacy entry (older), needs
+   * the verify against the server key (see
    * ensureKeypair). `true` = settled: the local key IS the published
-   * key. (Pre-Audit-5 wording also called a foreign server key
-   * "settled — no action"; Audit-5 B3-HIGH showed that let a key
+   * key. (Pre- wording also called a foreign server key
+   * "settled, no action"; showed that let a key
    * published from a briefly stolen session persist forever, so
    * ensureKeypair now reclaims instead — see there.)
    */
@@ -422,7 +422,7 @@ async function loadKeypair(userId: string): Promise<LocalKeypair | undefined> {
   const stored = await idbGet<LocalKeypair | LegacyLocalKeypair>(IDB_KEY(userId));
   if (!stored?.publicRaw) return undefined;
   if ("privateKey" in stored && stored.privateKey instanceof CryptoKey) return stored;
-  // One-time migration: a pre-M67 entry stored the private key as an
+  // One-time migration: an older entry stored the private key as an
   // exportable JWK. Import it as NON-extractable and overwrite the
   // entry, so the JWK stops existing in IndexedDB after the next load.
   if ("privateJwk" in stored && stored.privateJwk) {
@@ -457,13 +457,13 @@ async function loadKeypair(userId: string): Promise<LocalKeypair | undefined> {
  * Both halves are stored together so the public key never needs to be
  * re-derived from the private scalar (WebCrypto can't do that).
  *
- * Audit-2 H11: publish happens ONLY on generation (this browser's first
+ * Publish happens ONLY on generation (this browser's first
  * send in an E2EE room — the only caller is encryptForRoom), plus one
  * retry if that publish failed (published === false). A stored keypair
  * is NEVER re-published: the published key belongs to whichever device
  * published it, and re-publishing on every send/view/decrypt is what
  * rotated the profile key and broke the other device's decryption.
- * Audit-3 A4-N8: legacy keypairs (published === undefined) get ONE
+ * Legacy keypairs (published === undefined) get ONE
  * verify against the server's published key (passed in by the caller
  * from its memberKeys snapshot) — publish only if the server has NO
  * key or the IDENTICAL key (publishing the identical key cannot
@@ -471,7 +471,7 @@ async function loadKeypair(userId: string): Promise<LocalKeypair | undefined> {
  * published — settle without publishing.
  */
 /**
- * Audit-5 B3-HIGH: set when ensureKeypair reclaimed a foreign
+ * Set when ensureKeypair reclaimed a foreign
  * published key (see there). The send flow drains it to warn the
  * user once per reclaim. A boolean, not a counter: repeated
  * reclaims before a drain still warrant exactly one warning.
@@ -490,7 +490,7 @@ export async function ensureKeypair(
   const stored = await loadKeypair(userId);
   if (stored) {
     let result = stored;
-    // Audit-5 B3-HIGH: the server has a DIFFERENT key published for
+    // The server has a DIFFERENT key published for
     // this user than the keypair this browser holds. publishE2EEKey
     // accepts any valid point for the session user (an ECDH key
     // cannot sign, so the server cannot demand proof of possession
@@ -517,7 +517,7 @@ export async function ensureKeypair(
       }
       return result;
     }
-    // Publish retry only for post-H11 keypairs whose first publish
+    // Publish retry only for current keypairs whose first publish
     // failed (e.g. the e2e column didn't exist yet).
     if (stored.published === false) {
       try {
@@ -528,7 +528,7 @@ export async function ensureKeypair(
         /* publish later */
       }
     } else if (stored.published === undefined && serverPublicKey !== undefined) {
-      // Audit-3 A4-N8: legacy keypair — the publish outcome was never
+      // Legacy keypair, the publish outcome was never
       // recorded, so a failed first publish left the user permanently
       // keyless (everyone's sends to shared E2EE rooms blocked).
       // serverPublicKey === undefined = caller had no snapshot:
@@ -545,7 +545,7 @@ export async function ensureKeypair(
     }
     return result;
   }
-  // Audit-2 M67: extractable = false. The private key is never
+  // Extractable = false. The private key is never
   // exported — it goes straight into IndexedDB as a CryptoKey.
   // (The public key stays exportable; exportPublicKeyRaw still works.)
   const kp = await crypto.subtle.generateKey(
@@ -558,7 +558,7 @@ export async function ensureKeypair(
   await idbSet(IDB_KEY(userId), pair);
   try {
     await publishE2EEKey({ data: { publicKey: publicRaw } });
-    // M67: return the truthful pair — the pre-M67 code returned `pair`
+    // Return the truthful pair, the older code returned `pair`
     // (published: false) even after a successful publish. No caller
     // reads the flag today, but a stale return value is a trap.
     const publishedPair: LocalKeypair = { ...pair, published: true };
@@ -584,15 +584,15 @@ export class E2EENotReadyError extends Error {
 
 type WireEnvelope = {
   /** Envelope version. Absent = v1 (legacy, no AAD binding). 2 = room +
-   * sender bound via AES-GCM AAD (audit-2 H31). Unknown versions must
+   * sender bound via AES-GCM AAD. Unknown versions must
    * NOT decrypt (fail closed) — a future v3 needs a client that knows
    * its format. */
   v?: number;
-  /** Audit-4 M4: the room this envelope was encrypted for (plaintext,
+  /** The room this envelope was encrypted for (plaintext,
    * server-checkable). The AAD still binds the ciphertext; `r` lets
    * the SERVER reject a verbatim cross-room replay before storing
    * it (a replay passes the shape + recipient checks but can never
-   * decrypt in the other room). Absent = pre-M4 envelope (legacy
+   * decrypt in the other room). Absent = older envelope (legacy
    * tolerance — the server allows it, the AAD still fails closed). */
   r?: string;
   /** Sender's public key (raw uncompressed point) — recipients need it to
@@ -606,7 +606,7 @@ type WireEnvelope = {
 };
 
 /**
- * Audit-2 H31: AAD binding the v2 envelope to ONE room + ONE sender.
+ * AAD binding the v2 envelope to ONE room + ONE sender.
  * The envelope's `s` already proves possession of the wrapper's private
  * key, but nothing bound it to a room — a member could copy a real
  * envelope from room A and re-post it in room B (the UI would attribute
@@ -622,7 +622,7 @@ function e2eeAad(roomId: string, senderId: string): Uint8Array {
 }
 
 /**
- * Audit-2 H31: server-side envelope shape validation (sendMessage /
+ * Server-side envelope shape validation (sendMessage /
  * editMessage). The old gate was prefix-only (`startsWith("E2E1:")`) —
  * a member could store `E2E1:garbage`, `E2E1:` + base64(`{}`), or an
  * envelope with an empty `k` (no wrapped keys), and every client
@@ -641,7 +641,7 @@ export function validateE2EEnvelope(body: string | null | undefined, senderId: s
     const env = JSON.parse(json) as Partial<WireEnvelope> | null;
     if (!env || typeof env !== "object" || Array.isArray(env)) return false;
     if (env.v !== undefined && env.v !== 1 && env.v !== 2) return false;
-    // Audit-4 M4: the room binding, when present, must be a string —
+    // The room binding, when present, must be a string,
     // a non-string `r` is malformed (the server skips a non-string
     // `r`, so garbage here would dodge the replay check).
     if (env.r !== undefined && typeof env.r !== "string") return false;
@@ -673,10 +673,10 @@ export function validateE2EEnvelope(body: string | null | undefined, senderId: s
 }
 
 /**
- * Audit-4 M4: the room an E2E1: envelope claims it was encrypted for
+ * The room an E2E1: envelope claims it was encrypted for
  * (WireEnvelope.r). The server compares it to the target room at
  * insert/edit time and rejects a verbatim cross-room replay. Returns
- * null when the envelope is unparseable or carries no `r` (pre-M4
+ * null when the envelope is unparseable or carries no `r` (older
  * envelope — callers treat that as legacy-tolerated, not as a match).
  */
 export function getE2EEnvelopeRoom(body: string | null | undefined): string | null {
@@ -692,13 +692,13 @@ export function getE2EEnvelopeRoom(body: string | null | undefined): string | nu
 }
 
 /**
- * Audit-5 B3-HIGH: the envelope's format version (WireEnvelope.v).
- * Absent `v` = the pre-H31 legacy format = 1. Returns null when the
+ * The envelope's format version (WireEnvelope.v).
+ * Absent `v` = the older legacy format = 1. Returns null when the
  * body is unparseable or `v` is a non-number. The server requires
  * v === 2 on the WRITE path (chat.functions sendMessage/editMessage):
  * only v2 ciphertext is bound to its room + sender via AAD — a v1
  * envelope's `r` field is unauthenticated JSON anyone can forge. The
- * READ path (decryptBody) still accepts v1 so pre-H31 history keeps
+ * READ path (decryptBody) still accepts v1 so older history keeps
  * opening.
  */
 export function getE2EEnvelopeVersion(body: string | null | undefined): number | null {
@@ -715,7 +715,7 @@ export function getE2EEnvelopeVersion(body: string | null | undefined): number |
 }
 
 /**
- * Audit-3 A4-N6: the recipient set of an E2E1: envelope (the `k`
+ * The recipient set of an E2E1: envelope (the `k`
  * key set). The server compares it to current membership at
  * insert/edit time and rejects envelopes wrapping for non-members
  * (a member removed after the sender's key fetch). Returns [] when
@@ -747,7 +747,7 @@ export async function encryptForRoom(
   myUserId: string,
   memberKeys: { user_id: string; e2e_public_key: string | null; display_name: string }[],
 ): Promise<string> {
-  // Audit-3 A4-N8: hand ensureKeypair the server's published key for
+  // Hand ensureKeypair the server's published key for
   // self (from the memberKeys snapshot just fetched) so legacy
   // keypairs (published === undefined) can be verified + published.
   // undefined = self not in the snapshot: no verify possible.
@@ -774,7 +774,7 @@ export async function encryptForRoom(
   const { nonce, ciphertext } = await aesGcmEncrypt(
     messageKey,
     new TextEncoder().encode(plaintext),
-    // Audit-2 H31: bind the ciphertext to this room + this sender
+    // Bind the ciphertext to this room + this sender
     // (AAD). A replayed envelope fails authentication anywhere else.
     e2eeAad(roomId, myUserId),
   );
@@ -784,7 +784,7 @@ export async function encryptForRoom(
     try {
       pub = await importPublicKey(r.publicRaw);
     } catch {
-      // M5: a stored garbage key (published before publish-side
+      // A stored garbage key (published before publish-side
       // validation) must not brick the room with a raw WebCrypto error
       // — surface the offending member so they can re-publish.
       throw new E2EENotReadyError([r.displayName]);
@@ -801,10 +801,10 @@ export async function encryptForRoom(
 
 /** Decrypt one stored body with my local private key. Returns null when the
  *  body isn't encrypted or can't be decrypted (wrong key / tampered).
- *  Audit-2 H31: v2 envelopes are room + sender bound (AAD) — the caller
+ * V2 envelopes are room + sender bound (AAD), the caller
  *  MUST pass the message's roomId + senderId (messages.user_id); a v2
  *  envelope without them fails closed (null). v1 envelopes (no `v`)
- *  decrypt via the legacy path (no AAD) so pre-H31 history keeps
+ * decrypt via the legacy path (no AAD) so older history keeps
  *  working. An unknown `v` fails closed. */
 export async function decryptBody(
   body: string | null | undefined,
@@ -819,18 +819,18 @@ export async function decryptBody(
     const env = JSON.parse(json) as WireEnvelope;
     const mine = env.k[myUserId];
     if (!mine || !env.s) return null;
-    // Audit-4 M4: the envelope names the room it was encrypted for.
+    // The envelope names the room it was encrypted for.
     // A stored replay (pre-fix server, or a server that didn't check)
     // must not decrypt under a different room's context — fail fast
     // instead of relying on the AAD failure alone. When the caller
     // passes no roomId the check is skipped (the v2 AAD path below
     // still fails closed without it).
     if (typeof env.r === "string" && opts?.roomId && env.r !== opts.roomId) return null;
-    // H31: v2 needs the binding context; anything else fails closed.
-    // Audit-3 A4-N6 (v1, ACCEPTED risk): v1 envelopes (no `v`) carry
+    // V2 needs the binding context; anything else fails closed.
+    // (v1, ACCEPTED risk): v1 envelopes (no `v`) carry
     // NO room/sender AAD, so a copied v1 envelope still decrypts when
     // re-posted elsewhere. Accepted because dropping v1 decryption
-    // would make all pre-H31 history unreadable; all NEW sends are
+    // would make all older history unreadable; all NEW sends are
     // v2 (encryptForRoom stamps v: 2), so no new v1 envelopes are
     // created.
     const aad =
@@ -843,7 +843,7 @@ export async function decryptBody(
           : null;
     if (aad === null) return null;
     const [saltB64, wrapNonce] = mine.n.split(".");
-    // Audit-2 H11: LOCAL-ONLY load. Decrypting must never generate or
+    // LOCAL-ONLY load. Decrypting must never generate or
     // publish a keypair — a fresh browser merely VIEWING undecryptable
     // messages used to publish a new key and break the other device's
     // decryption. No local private key → this message can never decrypt

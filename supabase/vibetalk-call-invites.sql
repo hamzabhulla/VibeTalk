@@ -17,9 +17,9 @@ create index if not exists call_invites_callee_idx
 
 alter table public.call_invites enable row level security;
 
--- SUPERSEDED (audit-2 H34): DDL lives in vibetalk-all-pending.sql §5;
--- the read policy lives ONLY in vibetalk-audit2-fixes.sql §H34, and the
--- INSERT policy is DROPPED everywhere (audit-2 §H33 — direct INSERT let
+-- SUPERSEDED: DDL lives in vibetalk-all-pending.sql §5;
+-- the read policy lives ONLY in vibetalk-audit2-fixes.sql, and the
+-- INSERT policy is DROPPED everywhere (direct INSERT let
 -- anyone fake a ringing call). This file is DDL-only now — safe to
 -- re-run, but not needed. Do NOT re-add policies here (esp. NOT the
 -- INSERT policy).

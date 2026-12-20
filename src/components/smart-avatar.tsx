@@ -17,15 +17,15 @@ export function SmartAvatar({
   fallbackClassName?: string;
 }) {
   const sign = useServerFn(signAvatar);
-  // Audit-3 A1-L29: a failed sign request must not retry (React Query
+  // A failed sign request must not retry (React Query
   // defaults) and must fall back to initials, never a broken image.
   const { data, isError } = useQuery({
     queryKey: ["avatar", userId],
     queryFn: () => sign({ data: { userId } }),
-    // Audit-4 L46: cache 5 min, HALF the 10-min signed-URL TTL
+    // Cache 5 min, HALF the 10-min signed-URL TTL
     // (signAvatar) — a cached URL always has >= 5 min of validity
     // left at cache expiry, so it can never expire mid-cache.
-    // ProfileDialog uses the same key + staleTime (same invariant).
+    // ProfileDialog uses the same key + staleTime.
     staleTime: 5 * 60 * 1000,
     retry: false,
     // Skip the server call for empty ids (orphaned DM rows pass "").

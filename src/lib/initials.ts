@@ -1,5 +1,5 @@
 /**
- * The ONE avatar-initials implementation (Audit-7 D2). Three copies
+ * The ONE avatar-initials implementation. Three copies
  * used to exist and two of them were wrong: profile-dialog and
  * call-overlay carried naive versions, so "HAMZA (Admin)" rendered
  * as "H(" there while SmartAvatar rendered "HA" — a parenthesis is

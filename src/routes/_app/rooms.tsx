@@ -5,7 +5,7 @@ import { useIsDesktop } from "@/hooks/use-is-desktop";
 
 export const Route = createFileRoute("/_app/rooms")({
   component: RoomsLayout,
-  // Audit-4 L80: this route consumes no search keys.
+  // This route consumes no search keys.
   validateSearch: () => ({}),
   head: () => ({
     meta: [
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_app/rooms")({
  * Desktop: two-pane layout (inbox left, conversation right) like the mockup.
  * Mobile: single pane — inbox at /rooms, conversation at /rooms/$roomId.
  *
- * Audit-2 M16: the conversation (<Outlet />) lives at ONE stable
+ * The conversation (<Outlet />) lives at ONE stable
  * position with a load-bearing key. The old code rendered two
  * DIFFERENT trees (desktop branch vs mobile branch), so crossing
  * 768px unmounted the conversation — draft, scroll, pagination and
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_app/rooms")({
  */
 function RoomsLayout() {
   const isDesktop = useIsDesktop();
-  // Audit-3 A3-01: EVERY hook must run before the `isDesktop === null`
+  // EVERY hook must run before the `isDesktop === null`
   // early return below. This `useRouterState` used to sit AFTER it,
   // so the cold-load render (isDesktop null → placeholder, 1 hook)
   // ran FEWER hooks than the settled render (2 hooks) → React threw
@@ -48,16 +48,16 @@ function RoomsLayout() {
   // retry. Client-side navigation never crashed (the store was
   // already settled), which hid it.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  // Audit-2 M17: breakpoint unknown (SSR / pre-hydration) — render a
+  // Breakpoint unknown (SSR / pre-hydration), render a
   // query-free placeholder, not a branch (the server renders the
   // same tree, so there is no hydration mismatch).
   if (isDesktop === null) {
     return <div className="h-full min-h-0" />;
   }
-  // M83: "/rooms/" (trailing slash) is the index, NOT a conversation —
+  // "/rooms/" (trailing slash) is the index, NOT a conversation,
   // the old prefix test sent mobile to <Outlet /> (RoomsIndex
   // placeholder) instead of the Chats list.
-  // Audit-3 A6-N2: same trailing-slash normalization as AppShell —
+  // Same trailing-slash normalization as AppShell,
   // "/rooms/" normalizes to "/rooms" (index), "/rooms/<id>/" stays a
   // conversation.
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
@@ -67,7 +67,7 @@ function RoomsLayout() {
   // Mobile list: full-screen shell. This branch has no <Outlet /> —
   // navigating /rooms <-> /rooms/$roomId swaps list <-> conversation
   // (expected: that is navigation, not a breakpoint flip).
-  // Audit-2 L65 (documented-PARTIAL, deliberate divergence): mobile
+  // Deliberate divergence: mobile
   // list views render inside <MobileShell> (inverted-light dark),
   // but the mobile conversation renders a bare <Outlet /> with NO
   // MobileShell, so it uses the native Tailwind `.dark` palette.

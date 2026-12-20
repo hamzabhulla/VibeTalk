@@ -14,7 +14,7 @@ async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
     serverEntryPromise = import("@tanstack/react-start/server-entry")
       .then((m) => (m as { default?: ServerEntry }).default ?? (m as unknown as ServerEntry))
-      // Audit-4 L66: reset the cache on failure — a transient
+      // Reset the cache on failure, a transient
       // import rejection used to poison every subsequent request
       // (the same rejected promise awaited forever → branded 500s
       // until the isolate restarted). The next request re-imports
@@ -75,7 +75,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   return brandedErrorResponse();
 }
 
-// Audit-3 A3-11 (documented, by design): unmatched URLs render the
+// By design, unmatched URLs render the
 // 404 component with HTTP 200 — standard SPA behaviour. A real 404
 // status would require detecting the router's not-found render in
 // this entry, and the options are both bad in this TanStack Start
@@ -93,13 +93,13 @@ export default {
       const response = await normalizeCatastrophicSsrResponse(
         await handler.fetch(request, env, ctx),
       );
-      // Audit-4 L75: withSecurityHeaders used to be called OUTSIDE
+      // WithSecurityHeaders used to be called OUTSIDE
       // this try — if it threw (204-with-body, malformed
       // request.url, locked body), the Worker fetch threw → the
       // platform served a bare 500 with NO security headers and no
       // branded page. Inside the try, its throw lands in the catch
       // below, which still returns a branded page WITH headers.
-      // (Audit-3 A3-N1: headers go on EVERY Worker response — SSR
+      // (headers go on EVERY Worker response, SSR
       // documents, server-fn JSON, and the branded error page.
       // _headers covers the asset binding only.)
       return withSecurityHeaders(response, request);

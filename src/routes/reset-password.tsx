@@ -12,7 +12,7 @@ import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 /**
- * Audit-2 H2 (fail-closed): is this session the product of a RECOVERY
+ * (fail-closed): is this session the product of a RECOVERY
  * code exchange? A PKCE `code` carries no type — Supabase usually does
  * NOT forward ?type= on the redirect, so exchangeCodeForSession
  * converts ANY valid code (signup, email-change, recovery) into a
@@ -47,7 +47,7 @@ function isRecoverySession(session: Session | null): boolean {
   if (!issuedAt) return false;
   if (user.email_confirmed_at) {
     const confirmedAt = new Date(user.email_confirmed_at).getTime();
-    // Audit-3 A2-N7: a confirm-then-reset round-trip CAN fit in 30s
+    // A confirm-then-reset round-trip CAN fit in 30s
     // (email arrives in 2–5s). Accept when a real reset request
     // post-dates the confirmation: recovery_sent_at after
     // email_confirmed_at and recent to this exchange.
@@ -75,10 +75,10 @@ function isRecoverySession(session: Session | null): boolean {
  * local clear, VERIFIED via getSession. Returns TWO signals —
  * call sites must pick the one they need:
  * - `revoked`: the GLOBAL revoke succeeded (other devices signed
- *   out). The M7 post-reset toast branches on this.
+ * out). The post-reset toast branches on this.
  * - `cleared`: NO session remains in THIS browser's storage
  *   (verified). The provenance-rejection sites branch on this.
- * Audit-4 L8: the old version returned a single boolean ("global
+ * The old version returned a single boolean ("global
  * revoke succeeded") and the provenance call sites IGNORED it — if
  * global + local both failed, the minted session survived in
  * storage and the link-opener could still reach /rooms behind the
@@ -111,7 +111,7 @@ async function destroySession(): Promise<{ revoked: boolean; cleared: boolean }>
 
 export const Route = createFileRoute("/reset-password")({
   component: ResetPassword,
-  // Audit-4 L80: validate the Supabase email-link search keys
+  // Validate the Supabase email-link search keys
   // (code / error / error_description / type).
   // All-optional return type (see index.tsx): the keys are
   // genuinely absent from the URL when unused.
@@ -145,7 +145,7 @@ function ResetPassword() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  // M89: the delayed /rooms navigation is a timer fired from an event
+  // The delayed /rooms navigation is a timer fired from an event
   // handler (no effect to clean up in) — keep its id in a ref and
   // clear it on unmount, so a manual navigation inside the 1.2s
   // window isn't overridden by the stale timer.
@@ -157,7 +157,7 @@ function ResetPassword() {
     [],
   );
 
-  // Audit-5 B2-INFO: once the session is established, scrub the
+  // Once the session is established, scrub the
   // single-use credentials (code / hash access+refresh tokens) out
   // of the URL — they sat in the address bar and history for as
   // long as the reset form was open. replaceState keeps path only.
@@ -172,18 +172,18 @@ function ResetPassword() {
     (async () => {
       try {
         const params = new URLSearchParams(window.location.search);
-        // M49: Supabase redirects REJECTED links with
+        // Supabase redirects REJECTED links with
         // ?error=access_denied&error_description=… (and no code).
         // Surface the real, actionable reason (expired / already used)
         // instead of a generic "no code found".
         const linkError = params.get("error");
         if (linkError) {
           const desc = params.get("error_description");
-          // Audit-2 L22: same allowlist mapping as /auth/callback —
+          // Same allowlist mapping as /auth/callback,
           // never reflect the URL-derived description.
           throw new Error(safeLinkErrorMessage(desc, "reset"));
         }
-        // M92: mirror of /auth/callback — a signup/confirmation code
+        // Mirror of /auth/callback, a signup/confirmation code
         // opened here used to show the password form. A non-recovery
         // ?type=… belongs on /auth/callback; redirect it there with
         // the exact query+hash preserved. (PKCE usually doesn't
@@ -199,13 +199,13 @@ function ResetPassword() {
         if (code) {
           const { data, error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) throw error;
-          // Audit-2 H2: provenance check (see isRecoverySession). On
+          // Provenance check (see isRecoverySession). On
           // rejection the exchange already minted a session — destroy
           // it (global revoke, local fallback) so the code holder keeps
           // no session, then error. Showing the form is not the only
           // leak: the minted session itself is victim access.
           if (!isRecoverySession(data.session)) {
-            // Audit-4 L8: honor destroySession's result — if the
+            // Honor destroySession's result, if the
             // minted session survived, say so (the generic error
             // alone would hide that /rooms is still reachable).
             const { cleared: destroyed } = await destroySession();
@@ -219,7 +219,7 @@ function ResetPassword() {
           setStatus("ready");
           return;
         }
-        // Hash flow (audit-2 H3): the OLD code treated hash presence +
+        // Hash flow: the OLD code treated hash presence +
         // ANY getSession() result as proof — a fake hash
         // (#type=recovery&access_token=<redacted> + a pre-existing normal session
         // opened the password form (local-access takeover on an unlocked
@@ -227,11 +227,11 @@ function ResetPassword() {
         // nothing. The ONLY proof is GoTrue validating the hash's
         // tokens: setSession() with the hash's access + refresh tokens
         // fails for forged tokens and establishes the session FROM the
-        // hash for real ones. Then the H2 provenance check rejects
+        // hash for real ones. Then the provenance check rejects
         // non-recovery hashes (e.g. a signup hash with a forged
         // type=recovery) and destroys the minted session.
         const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-        // M92: a non-recovery hash belongs on /auth/callback —
+        // A non-recovery hash belongs on /auth/callback,
         // redirect it there intact instead of erroring.
         const hashType = hash.get("type");
         if (hashType && hashType !== "recovery") {
@@ -251,7 +251,7 @@ function ResetPassword() {
             throw new Error("Invalid or expired reset link.");
           }
           if (!isRecoverySession(data.session)) {
-            // Audit-4 L8: honor destroySession's result (see code path).
+            // Honor destroySession's result (see code path).
             const { cleared: destroyed } = await destroySession();
             throw new Error(
               destroyed
@@ -268,7 +268,7 @@ function ResetPassword() {
         setStatus("error");
         const raw =
           err instanceof Error ? err.message : "Reset failed. The link may have expired.";
-        // M51: a PKCE verifier error means the link was opened on a
+        // A PKCE verifier error means the link was opened on a
         // different device/browser than the reset request — explain.
         setMessage(pkceDeviceMismatchMessage(raw, "reset") ?? raw);
       }
@@ -277,7 +277,7 @@ function ResetPassword() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // M57: shared password policy (was: min-8 only, no max).
+    // Shared password policy (was: min-8 only, no max).
     const pwError = passwordPolicyError(password);
     if (pwError) {
       toast.error(pwError);
@@ -289,19 +289,19 @@ function ResetPassword() {
     }
     setBusy(true);
     try {
-      // Audit-4 M1: set the password through the server fn — the
+      // Set the password through the server fn, the
       // policy is enforced server-side there (the old client
       // updateUser let a console/curl call bypass it). The server
       // fn also clears the password_setup_pending metadata flag.
       await resetPassword({ data: { password } });
-      // Audit-4 C1: the reset sets a usable password, so setup is
+      // The reset sets a usable password, so setup is
       // done — clear the server-side pending row too (best-effort:
       // the password is already set; a lingering row is inert and
       // the metadata flag above is already false).
       await clearPending().catch((e) => {
         console.warn("[reset-password] could not clear setup-pending row:", e);
       });
-      // Audit-2 M7: a reset must kill every session, not just this
+      // A reset must kill every session, not just this
       // recovery one — a stolen session survives a password change
       // otherwise. Global revoke, then re-login with the new password.
       const { revoked: revokedEverywhere } = await destroySession();

@@ -10,7 +10,7 @@ import {
   isValidPushAuth,
 } from "@/lib/push-endpoint-allowlist";
 
-// Audit-2 M48: the old schema accepted ANY url + any 10–200-char
+// The old schema accepted ANY url + any 10–200-char
 // keys — an authenticated user could point the server's VAPID-signed
 // POSTs at a victim's webhook (SSRF/spam amplifier). Endpoints are
 // now allowlisted to real push services and keys must decode to
@@ -33,7 +33,7 @@ const subscriptionSchema = z.object({
 
 /** Host of a push endpoint (e.g. fcm.googleapis.com) — identifies a
  * device's push service WITHOUT leaking the full endpoint URL back
- * to the client (Audit-2 L71). Shared by sendTestPush results and
+ * to the client. Shared by sendTestPush results and
  * listPushSubscriptions. */
 function pushEndpointHost(endpoint: string): string {
   try {
@@ -49,10 +49,10 @@ export const savePushSubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => subscriptionSchema.parse(d))
   .handler(async ({ data, context }) => {
-    // Audit-2 M48: per-user cap — one account must not fan every
+    // Per-user cap, one account must not fan every
     // message out to unlimited endpoints. This check is the
     // fast-path friendly error; the ATOMIC enforcement is the
-    // §L40 trigger (enforce_push_subscription_cap) — the old
+    // Trigger (enforce_push_subscription_cap), the old
     // check-then-upsert here let two concurrent saves both pass
     // and both insert (TOCTOU). Refreshing an already-saved
     // endpoint is always allowed; only NEW endpoints count.
@@ -91,7 +91,7 @@ export const removePushSubscription = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("endpoint", data.endpoint);
     if (error) throw dbErr(error, "Could not update notifications — please try again.");
-    // Audit-4 L15: this delete runs under RLS (context.supabase),
+    // This delete runs under RLS (context.supabase),
     // and an RLS-filtered delete affects 0 rows WITHOUT erroring —
     // so "no error" does NOT prove the row is gone. Verify the row
     // is actually gone: 0 rows deleted because it was already gone
@@ -117,7 +117,7 @@ export const removeAllPushSubscriptions = createServerFn({ method: "POST" })
       .delete()
       .eq("user_id", context.userId);
     if (error) throw dbErr(error, "Could not update notifications — please try again.");
-    // Audit-4 L15: the audit's "mitigated by caller count-check"
+    // The earlier "mitigated by caller count-check"
     // note was stale — NO caller uses countPushSubscriptions, so
     // the verification moves INTO this fn (same RLS-filtered
     // 0-row hazard as removePushSubscription above). The caller
@@ -132,7 +132,7 @@ export const removeAllPushSubscriptions = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Audit-2 L72: how many push-subscription rows the current user
+/** How many push-subscription rows the current user
  * still has — the read half of removeAll verification (an
  * RLS-filtered delete affects 0 rows without erroring, so the
  * caller must verify the count reached 0). */
@@ -148,7 +148,7 @@ export const countPushSubscriptions = createServerFn({ method: "GET" })
   });
 
 /**
- * Audit-2 M72: the server's VAPID public key — the SINGLE source of
+ * The server's VAPID public key, the SINGLE source of
  * truth for push subscriptions. The client used to subscribe with
  * VITE_VAPID_PUBLIC_KEY (a second copy of the same keypair); if the
  * operator rotated one var and not the other, the browser subscribed
@@ -164,8 +164,8 @@ export const getVapidPublicKey = createServerFn({ method: "GET" })
   .handler(async () => ({ publicKey: process.env.VAPID_PUBLIC_KEY ?? null }));
 
 /**
- * Audit-4 L34: is this probe error a GENUINELY missing
- * push_subscriptions table? Mirrors C1's isPendingTableMissing:
+ * Is this probe error a GENUINELY missing
+ * push_subscriptions table? Mirrors the isPendingTableMissing:
  * 42P01 / PGRST205 / a "does not exist" message naming this
  * table. Any other error (RLS/permission/policy — e.g. a policy
  * calling a function that doesn't exist, 42883) is NOT a
@@ -195,17 +195,17 @@ function isPushTableMissing(error: { code?: string; message?: string } | null | 
 export const checkPushSetup = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    // M100: the old code counted ALL rows (subscriptionCount) — a
+    // The old code counted ALL rows (subscriptionCount), a
     // global user/device count leaked to any authenticated caller,
     // and no caller read it. Dropped; the head-only select still
     // probes table existence via tableMissing.
     const { error: tableError } = await context.supabase
       .from("push_subscriptions")
       .select("id", { head: true });
-    // Audit-3 A7-N8: the raw PostgREST/DB message never leaves the
+    // The raw PostgREST/DB message never leaves the
     // server — it is logged here, and the client gets only the
     // stable flags (the renders show fixed strings).
-    // Audit-4 L34: only a GENUINE missing-table error sets
+    // Only a GENUINE missing-table error sets
     // tableMissing — the old code reported ANY probe error as
     // "table missing", and the UI told the user to run SQL that
     // cannot help (the table exists; the probe failed for
@@ -220,7 +220,7 @@ export const checkPushSetup = createServerFn({ method: "GET" })
       tableMissing,
       probeError: Boolean(tableError) && !tableMissing,
       vapidConfigured: Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
-      // Audit-2 M73: the service-role key is what lets the server READ
+      // The service-role key is what lets the server READ
       // push_subscriptions for other users (notifyNewMessage). Without
       // it, messages send fine but push never fires — and the old
       // notifyNewMessage swallowed that silently. Surfaced here so
@@ -230,12 +230,12 @@ export const checkPushSetup = createServerFn({ method: "GET" })
   });
 
 /**
- * Audit-4 L25: fingerprint of a push endpoint for per-device
+ * Fingerprint of a push endpoint for per-device
  * results. sendTestPush results used to carry only endpointHost,
  * so two Chrome devices both reported fcm.googleapis.com and a
  * `{sent:1,total:2}` couldn't say WHICH device failed. This
  * FNV-1a fingerprint distinguishes devices without leaking the
- * full endpoint URL back to the client (Audit-2 L71). Display
+ * full endpoint URL back to the client. Display
  * disambiguation only — NOT a security identifier; collisions
  * across one user's handful of devices are negligible (~n²/2³³).
  */
@@ -255,11 +255,11 @@ function endpointFingerprint(endpoint: string): string {
 export const sendTestPush = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    // Audit-3 A8-N18: per-user test-push throttle — an authenticated
+    // Per-user test-push throttle, an authenticated
     // user could otherwise hammer test pushes to their own devices
     // (self-targeted spam + push-service load). 5/min; fail CLOSED
-    // if the rate-limit RPC/table is missing (Audit-4 H7) — the
-    // §H4 SQL is required. Per-user, not per-IP: the fn is authenticated.
+    // if the rate-limit RPC/table is missing, the
+    // SQL is required. Per-user, not per-IP: the fn is authenticated.
     await checkRateLimitKey(`test-push:${context.userId}`, 5, 60);
     const vapidPublic = process.env.VAPID_PUBLIC_KEY;
     const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
@@ -283,13 +283,13 @@ export const sendTestPush = createServerFn({ method: "POST" })
         sendWebPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, payload, {
           publicKey: vapidPublic,
           privateKey: vapidPrivate,
-          subject: vapidSubject(), // M72: was a hardcoded literal
+          subject: vapidSubject(), // Was a hardcoded literal
         }).then((r) => ({ result: r, endpoint: s.endpoint })),
       ),
     );
     // Mirror notifyNewMessage: drop dead subscriptions so a stale
     // endpoint doesn't make every future test report failure forever.
-    // Audit-2 H21: delete ONLY on 404/410. 401/403 also fires for
+    // Delete ONLY on 404/410. 401/403 also fires for
     // server-side problems (bad VAPID key / subject / clock skew) —
     // deleting on it wiped every subscription in one sweep on a
     // single bad deploy. Row kept + logged instead.
@@ -297,15 +297,15 @@ export const sendTestPush = createServerFn({ method: "POST" })
       if (r.status === "fulfilled") {
         const { result, endpoint } = r.value;
         if (!result.ok && (result.status === 404 || result.status === 410)) {
-          // Audit-2 M49: explicit user_id filter (RLS already scopes
+          // Explicit user_id filter (RLS already scopes
           // this to the caller's rows; the filter makes it true even
           // if the policy ever regresses).
-          // Audit-4 L35: CHECK the delete error — the old code
+          // CHECK the delete error, the old code
           // awaited the delete but never looked at `error`, so a
           // failed cleanup silently retried on every next test
           // (the dead row survived, and nothing said why). Log it
           // with the endpoint fingerprint (not the raw endpoint —
-          // L25 posture). The test result itself is unchanged: the
+          // Posture). The test result itself is unchanged: the
           // push already failed, and the cleanup is best-effort.
           const { error: deleteError } = await context.supabase
             .from("push_subscriptions")
@@ -327,15 +327,15 @@ export const sendTestPush = createServerFn({ method: "POST" })
       }
     }
     const sent = results.filter((r) => r.status === "fulfilled" && r.value.result.ok).length;
-    // Audit-2 L71: per-device results — {sent, total} alone couldn't
+    // Per-device results, {sent, total} alone couldn't
     // say WHICH device failed. endpointHost (the push-service host,
     // e.g. fcm.googleapis.com) distinguishes devices without
     // leaking the full endpoint URL back to the client.
-    // Audit-4 L25: endpointHost alone COLLAPSES when devices share
+    // EndpointHost alone COLLAPSES when devices share
     // a push host (two Chrome devices both report
     // fcm.googleapis.com). endpointId (a fingerprint of the
     // endpoint) disambiguates them.
-    // Audit-4 L40: the host helper is module-scope (pushEndpointHost)
+    // The host helper is module-scope (pushEndpointHost)
     // so listPushSubscriptions shares it instead of duplicating it.
     return {
       sent,
@@ -352,12 +352,12 @@ export const sendTestPush = createServerFn({ method: "POST" })
   });
 
 /**
- * Audit-4 L40: list THIS user's push subscriptions for the
+ * List THIS user's push subscriptions for the
  * "Registered devices" UI — the per-device removal the cap error
  * points at. Returns ONLY the row id + push-service host +
  * endpoint fingerprint + whether the row is the caller's current
  * device. The full endpoint URL and the p256dh/auth keys NEVER
- * leave the server (Audit-2 L71 posture): removal goes through
+ * leave the server (posture): removal goes through
  * removePushSubscriptionById, keyed on the row id.
  */
 export const listPushSubscriptions = createServerFn({ method: "GET" })
@@ -385,9 +385,9 @@ export const listPushSubscriptions = createServerFn({ method: "GET" })
   });
 
 /**
- * Audit-4 L40: remove ONE push subscription by row id (the
+ * Remove ONE push subscription by row id (the
  * "Registered devices" UI). Same verify-gone pattern as
- * removePushSubscription (Audit-4 L15): an RLS-filtered delete
+ * removePushSubscription: an RLS-filtered delete
  * affects 0 rows WITHOUT erroring, so "no error" does NOT prove
  * the row is gone. A foreign id is indistinguishable from an
  * already-gone row (the caller cannot see it under RLS) and

@@ -1,5 +1,5 @@
 /**
- * Audit-3 A3-N1: the canonical security-header set for Cloudflare SSR
+ * The canonical security-header set for Cloudflare SSR
  * responses. `src/server.ts` applies these to EVERY Worker response
  * (normal + branded-error) via `withSecurityHeaders`.
  *
@@ -8,18 +8,18 @@
  * drift. The CSP string is IDENTICAL in all three surfaces (copy it
  * verbatim; do not "improve" one copy).
  *
- * Audit-3 A3-N3: connect-src is tightened to this app's Supabase
+ * Connect-src is tightened to this app's Supabase
  * project ref only (both hosts share the one project, so the same
  * string serves both).
  *
- * Audit-4 L70: `navigate-to 'self'` IS added — every
+ * `navigate-to 'self'` IS added, every
  * full-document navigation in the app is same-origin (all
  * location.replace targets are relative paths or safeNextPath
  * output, which enforces same-origin + an allowlisted route set;
  * no window.open, no external links, no mailto/tel). It hardens
  * against any future/injected navigation to an external URL.
  *
- * The other L70 directives are DELIBERATELY absent:
+ * The other directives are DELIBERATELY absent:
  * - report-uri / report-to: no reporting endpoint exists.
  *   Pointing at the SPA fallback would 200-OK the reports into
  *   HTML and silently drop them. A real endpoint is a new server
@@ -68,7 +68,7 @@ export const SECURITY_HEADERS: Array<[string, string]> = [
  * values into one comma-joined header (breaks `Expires=` dates), so
  * individual cookies are restored via `getSetCookie()` when present.
  *
- * `/sw.js` also gets `Cache-Control: no-cache` (Audit-2 M58): assets
+ * `/sw.js` also gets `Cache-Control: no-cache`: assets
  * normally come from the binding + `_headers`, but if the Worker
  * itself ever serves the SW script, it must never be cached.
  */

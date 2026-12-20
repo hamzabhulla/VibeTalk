@@ -88,7 +88,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Audit-2 M44: system-Back guard for mobile sub-views (create-room
+ * System-Back guard for mobile sub-views (create-room
  * form, profile editor, change password/email). These are local
  * state, not routes — without a history entry, Android/system Back
  * exits the whole page and the unsaved draft is lost. While the
@@ -122,7 +122,7 @@ function useSubViewBack(open: boolean, onBack: () => void, isDirty?: () => boole
       window.removeEventListener("popstate", onPop);
       // In-app close (not via popstate): drop the pushed entry so the
       // next Back goes to the real previous page, not a phantom one.
-      // Audit-3 A6-N13 (documented, by audit option (b)): if the user
+      // Known trade-off: if the user
       // navigates away (chat row / bottom nav) while a subview is
       // open, the router pushes its entry first, so cleanup sees the
       // NEW entry, does not go back, and the pushed subview entry
@@ -174,7 +174,7 @@ const MOBILE_CSS = `.vt-mobile *{box-sizing:border-box}
 .vt-mobile .filter-btn.active{background:white;color:var(--green);box-shadow:0 2px 8px rgba(20, 83, 45, .07)}
 .vt-mobile .list{display:flex;flex-direction:column;gap:4px}
 .vt-mobile .chat-row, .vt-mobile .person-row, .vt-mobile .call-row{display:flex;align-items:center;gap:12px;padding:12px 9px;border-radius:18px;min-height:76px;transition:background .18s;cursor:pointer}
-/* Audit-3 A6-N7: a 550ms long-press on a row must not pop the native
+/* A 550ms long-press on a row must not pop the native
    callout / start text selection on top of the ChatMenu (rows only —
    inputs and other selectable text keep their defaults). */
 .vt-mobile .chat-row, .vt-mobile .person-row, .vt-mobile .call-row{-webkit-touch-callout:none;user-select:none}
@@ -221,7 +221,7 @@ const MOBILE_CSS = `.vt-mobile *{box-sizing:border-box}
 .vt-mobile .profile-card{border-radius:23px;padding:22px;background:linear-gradient(145deg,#fff,#f0fdf4);border:1px solid #f0fdf4;box-shadow:var(--shadow);text-align:center;margin-bottom:17px}
 .vt-mobile .profile-avatar{width:76px;height:76px;border-radius:26px;display:grid;place-items:center;background:linear-gradient(145deg,#15803d,#14532d);color:#fff;font-size:29px;margin:0 auto 13px;box-shadow:0 7px 16px rgba(20, 83, 45, .18)}
 .vt-mobile .profile-card h3{font-size:19px;margin:0 0 5px}
-/* Audit-3 A6-N8: unbroken long strings (40-char name / 160-char bio
+/* Unbroken long strings (40-char name / 160-char bio
    are legitimate) must wrap instead of overflowing the card. */
 .vt-mobile .profile-card h3, .vt-mobile .profile-card p, .vt-mobile .section-head h2{overflow-wrap:anywhere}
 .vt-mobile .profile-card p{margin:0;color:var(--muted);font-size:12px}
@@ -250,7 +250,7 @@ const MOBILE_CSS = `.vt-mobile *{box-sizing:border-box}
    Photos/videos get counter-inverted so avatars don't turn into negatives. */
 .dark .vt-mobile{filter:invert(1) hue-rotate(180deg)}
 .dark .vt-mobile img,.dark .vt-mobile video{filter:invert(1) hue-rotate(180deg)}
-/* M82: Radix Dialogs + Sonner toasts + the call sheet portal to (or
+/* Radix Dialogs + Sonner toasts + the call sheet portal to (or
    render outside) .vt-mobile, so they escaped the filter and rendered
    the global .dark palette while the app showed the inverted-light
    look. Same conversion, no new palette: reset their vars to the
@@ -259,21 +259,21 @@ const MOBILE_CSS = `.vt-mobile *{box-sizing:border-box}
    backdrop stays un-inverted (already a dark dim). The call overlay
    itself is role="dialog" too — excluded here, it gets its own rules
    below (its backdrop + screen-off layer must stay dark/black). */
-/* Audit-2 L64 (documented, NOT a bug): these two rules are
+/* Not a bug: these two rules are
    intentionally GLOBAL (not scoped under .vt-mobile) — Radix dialogs
    and Sonner toasts render in portals OUTSIDE .vt-mobile, so a
    .vt-mobile-scoped selector would never match them and they would
    render the raw .dark palette. Do NOT scope these rules. */
 .dark [role="dialog"]:not(.vt-call-overlay),.dark section[aria-label^="Notifications"]{--background:#eaf0ec;--foreground:#14231c;--card:#ffffff;--card-foreground:#14231c;--popover:#ffffff;--popover-foreground:#14231c;--primary:#176b4a;--primary-foreground:#ffffff;--secondary:#f1f5f2;--secondary-foreground:#14231c;--muted:#eef2ef;--muted-foreground:#66756d;--accent:#d9eee4;--accent-foreground:#0e563a;--destructive:#ca4b55;--destructive-foreground:#ffffff;--border:#dce5df;--input:#dce5df;--ring:#176b4a;filter:invert(1) hue-rotate(180deg)}
 .dark [role="dialog"]:not(.vt-call-overlay) img,.dark [role="dialog"]:not(.vt-call-overlay) video,.dark section[aria-label^="Notifications"] img,.dark section[aria-label^="Notifications"] video{filter:invert(1) hue-rotate(180deg)}
-/* Audit-2 M45: the portaled chat menu (see chat-menu.tsx) — same
-   treatment as the M82 dialogs: light vars + invert, so it converts
+/* The portaled chat menu (see chat-menu.tsx), same
+   treatment as the dialogs above: light vars + invert, so it converts
    like the app instead of rendering the global .dark palette. The
    vt-chat-menu class is only added by the mobile shell, so desktop's
    native dark palette is untouched. */
 .dark .vt-chat-menu{--background:#eaf0ec;--foreground:#14231c;--card:#ffffff;--card-foreground:#14231c;--popover:#ffffff;--popover-foreground:#14231c;--primary:#176b4a;--primary-foreground:#ffffff;--secondary:#f1f5f2;--secondary-foreground:#14231c;--muted:#eef2ef;--muted-foreground:#66756d;--accent:#d9eee4;--accent-foreground:#0e563a;--destructive:#ca4b55;--destructive-foreground:#ffffff;--border:#dce5df;--input:#dce5df;--ring:#176b4a;filter:invert(1) hue-rotate(180deg)}
-/* Audit-3 A6-N1: the call-sheet dark treatment moved to OVERLAY_CSS
-   in call-overlay.tsx (mounted by CallProvider on every page, M82) —
+/* The call-sheet dark treatment moved to OVERLAY_CSS
+   in call-overlay.tsx (mounted by CallProvider on every page);
    do not re-add a copy here; MOBILE_CSS only mounts inside
    <MobileShell>, so a copy here left conversation pages white. */
 /* Profile information editor */
@@ -341,7 +341,7 @@ export function MobileIcons() {
       <symbol id="vt-i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></symbol>
       <symbol id="vt-i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 17l5-5-5-5M15 12H3M14 3h4a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-4" /></symbol>
       <symbol id="vt-i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></symbol>
-      {/* Audit-3 A6-N9: distinct You-row icons (sun/moon/eye/key/mail). */}
+      {/* Distinct You-row icons (sun/moon/eye/key/mail). */}
       <symbol id="vt-i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M6.7 17.3l-1.8 1.8M19.1 4.9l-1.8 1.8" /></symbol>
       <symbol id="vt-i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4 7 7 0 0 0 20 13.5Z" /></symbol>
       <symbol id="vt-i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></symbol>
@@ -357,7 +357,7 @@ export function MobileShell({ view, children }: { view: MobileView; children: Re
     view === "chats"
       ? { label: "New chat", icon: "plus", onClick: () => navigate({ to: "/people" }) }
       : null;
-  // M77: the People "Invite person" button was a no-op placeholder —
+  // The People "Invite person" button was a no-op placeholder,
   // it navigated to /people, the page it was already on. There is no
   // in-app invite/token flow to wire it to (tokens are created
   // manually, outside the app), so the button is removed rather
@@ -415,7 +415,7 @@ export function MobileShell({ view, children }: { view: MobileView; children: Re
 function threadTime(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
-  // Audit-4 L57: a malformed non-empty string -> Invalid Date,
+  // A malformed non-empty string -> Invalid Date,
   // and every `>=` below is false for it, so it fell through to
   // toLocaleDateString on Invalid Date -> the literal text
   // "Invalid Date" in the row. Return "" like the empty case.
@@ -430,11 +430,11 @@ function threadTime(iso: string | null | undefined): string {
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-// Audit-7 D2 (extended): initials come from the shared
+// Initials come from the shared
 // letters-only initialsOf (@/lib/initials) — the local copy here
-// had the same "H(" bug as call-overlay's. (Audit-7's D2 listed
-// profile-dialog + call-overlay; this copy and the MobileYou
-// inline copy below were found during the fix and unified too.)
+// had the same "H(" bug as call-overlay's. The profile-dialog,
+// call-overlay, this copy and the MobileYou inline copy below all
+// use the shared helper now.
 
 /* ---------------------------------- Chats ---------------------------------- */
 
@@ -455,23 +455,23 @@ export function MobileChats() {
   const doLeave = useServerFn(leaveChat);
   const doDeleteRoom = useServerFn(deleteRoom);
   const navigate = useNavigate();
-  // Audit-2 M16: search + filter live in the shared chat-list store,
+  // Search + filter live in the shared chat-list store,
   // not local state — the desktop list (InboxPane) is a different
   // component, and a 768px resize swaps one for the other. Local
   // state would reset; the store survives the swap.
   const { search, filter } = useChatListFilter();
   const [showCreate, setShowCreate] = useState(false);
   const [roomName, setRoomName] = useState("");
-  // M97: description field (desktop parity — was missing on mobile).
+  // Description field (desktop parity, was missing on mobile).
   const [roomDesc, setRoomDesc] = useState("");
   // Groups are private by default (same as desktop): only added members see them.
   const [isPrivate, setIsPrivate] = useState(true);
   const [isE2EE, setIsE2EE] = useState(false);
   const [creating, setCreating] = useState(false);
-  // Audit-2 M28: ref guard for submitRoom (see inbox-pane submit).
+  // Ref guard for submitRoom (see inbox-pane submit).
   const creatingRef = useRef(false);
 
-  // Audit-2 M41: rooms/dms errors used to render as "No conversations
+  // Rooms/dms errors used to render as "No conversations
   // found" — a failed fetch looked exactly like zero chats. Errors
   // now surface (warn + the error state below) instead of
   // masquerading as empty. ANY failure wins over a partial list:
@@ -487,10 +487,10 @@ export function MobileChats() {
   } = useInfiniteQuery({
     queryKey: ["rooms"],
     queryFn: ({ pageParam }) =>
-      // Audit-4 L59: paginate — the old bare list() showed only the
+      // Paginate, the old bare list() showed only the
       // first 200 rooms; rooms 201+ never appeared (no "load more",
       // unlike MobileCalls pagination). Same useInfiniteQuery +
-      // Load-more pattern as desktop InboxPane (M5).
+      // Load-more pattern as desktop InboxPane.
       (pageParam ? list({ data: { cursor: pageParam } }) : list())
         .catch((err) => {
           console.warn("[chats] rooms failed:", err);
@@ -518,7 +518,7 @@ export function MobileChats() {
         throw err;
       }),
   });
-  // M79: no more fail-silent [] — a failed unread/preview load used to
+  // No more fail-silent [], a failed unread/preview load used to
   // look exactly like "no messages". Errors now surface (warn + retry
   // banner below) instead of masquerading as empty.
   const {
@@ -546,7 +546,7 @@ export function MobileChats() {
     isError: previewError,
     refetch: refetchPreviews,
   } = useQuery({
-    // Audit-3 A1-L42: never sort the memoized array in place.
+    // Never sort the memoized array in place.
     queryKey: ["thread-previews", [...allIds].sort().join(",")],
     enabled: allIds.length > 0,
     queryFn: () =>
@@ -556,20 +556,20 @@ export function MobileChats() {
       }),
   });
 
-  // H19: realtime subscription (desktop InboxPane's "rooms-list" channel,
+  // Realtime subscription (desktop InboxPane's "rooms-list" channel,
   // mirrored here as "mobile-rooms-list"). Without it the mobile inbox
   // went stale — a new message / room / DM only appeared after a
   // remount or navigation. Same invalidation set as desktop.
-  // Audit-2 M55: track the channel's liveness (room view's rtLive
+  // Track the channel's liveness (room view's rtLive
   // pattern) — a failed subscribe used to fail silently.
   const [chatsLive, setChatsLive] = useState(false);
   const chatsDisconnectedRef = useRef(false);
   useEffect(() => {
-    // M35: profiles invalidation throttled (see desktop InboxPane) —
+    // Profiles invalidation throttled (see desktop InboxPane),
     // presence heartbeats arrive for every user every 25s.
     let alive = true;
     let lastProfilesInvalidate = 0;
-    // Audit-2 M30: same coalescing as desktop InboxPane — a burst
+    // Same coalescing as desktop InboxPane, a burst
     // of N messages used to fire 4 invalidations per message.
     // Leading + trailing throttle at 500ms over the union of
     // dirtied keys. (Profiles keeps its own 15s throttle.)
@@ -602,9 +602,9 @@ export function MobileChats() {
       .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => {
         scheduleListKeys("thread-previews", "rooms", "dms", "unread-counts");
       })
-      // M44: same gap as desktop InboxPane — pin/mute (room_members)
+      // Same gap as desktop InboxPane, pin/mute (room_members)
       // and mark-as-read (read_receipts) from another browser/device.
-      // Audit-2 M22: a removed room must vanish / a newly-added room
+      // A removed room must vanish / a newly-added room
       // must appear in the list without a refresh.
       .on("postgres_changes", { event: "*", schema: "public", table: "room_members" }, () => {
         scheduleListKeys("my-memberships", "rooms", "dms");
@@ -613,11 +613,11 @@ export function MobileChats() {
         scheduleListKeys("unread-counts");
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "presence" }, () => {
-        // Audit-6 B-D1: this binding watched public.profiles — dead
-        // since §C3 made profiles own-row-only (postgres_changes
+        // This binding watched public.profiles, dead
+        // since made profiles own-row-only (postgres_changes
         // honours RLS, so another user's row can never arrive).
-        // Presence lives in the presence table now (LOW-13), whose
-        // read policy delivers visible users' rows. M35 throttle
+        // Presence lives in the presence table now, whose
+        // read policy delivers visible users' rows. Throttle
         // kept: presence ticks ~25s per online user; the 120s
         // staleness window makes a 15s throttle lossless for
         // display (≤4 refetches/minute).
@@ -626,7 +626,7 @@ export function MobileChats() {
         lastProfilesInvalidate = now;
         qc.invalidateQueries({ queryKey: ["dms"] });
       })
-      // Audit-2 M55: status callback (was a bare .subscribe()). On
+      // Status callback (was a bare .subscribe()). On
       // re-SUBSCRIBED after a disconnect, refresh the whole list —
       // events were missed while the socket was down.
       .subscribe((status) => {
@@ -664,10 +664,10 @@ export function MobileChats() {
     [previewList],
   );
 
-  // H20: per-chat pin/mute state + WhatsApp-style chat menu (long-press),
+  // Per-chat pin/mute state + WhatsApp-style chat menu (long-press),
   // ported from desktop InboxPane. Mobile previously had no pin / mute /
   // mark-read / delete / leave at all.
-  // Audit-2 M47: memberships errors used to render as "nothing pinned
+  // Memberships errors used to render as "nothing pinned
   // or muted" — indicators vanished and the menu offered to re-pin an
   // already-pinned chat. The error is now surfaced (banner + menu
   // guard) instead of masquerading as empty.
@@ -725,7 +725,7 @@ export function MobileChats() {
       y,
       pinned: !!mm?.pinned,
       muted: !!mm?.muted,
-      // Audit-2 M47: on a memberships failure the pin/mute state is
+      // On a memberships failure the pin/mute state is
       // UNKNOWN, not false — the menu disables those items + retries.
       pinMuteUnknown: membershipsError,
       // Only the room creator can delete a room — there are no admins.
@@ -740,7 +740,7 @@ export function MobileChats() {
     qc.invalidateQueries({ queryKey: ["dms"] });
     qc.invalidateQueries({ queryKey: ["my-memberships"] });
   };
-  // Audit-3 A4-N27: per-chat in-flight guard for pin / mute /
+  // Per-chat in-flight guard for pin / mute /
   // mark-read. Rapid double-clicks used to fire duplicate calls
   // (server-side idempotent, but double toasts + wasted round-trips).
   const chatActionInFlightRef = useRef(new Set<string>());
@@ -781,7 +781,7 @@ export function MobileChats() {
       qc.invalidateQueries({ queryKey: ["unread-counts"] });
       toast.success("Marked as read");
     } catch (err) {
-      // M79: was silently swallowed — the user saw neither an error
+      // Was silently swallowed, the user saw neither an error
       // nor the success toast, so "Mark as read" looked like a no-op.
       console.warn("[chats] mark as read failed:", err);
       toast.error("Couldn't mark as read");
@@ -789,7 +789,7 @@ export function MobileChats() {
       chatActionInFlightRef.current.delete(key);
     }
   };
-  // Audit-2 L31: double-submit guard. `deleting` disables the
+  // Double-submit guard. `deleting` disables the
   // buttons (visual); `deletingRef` is the airtight guard — state
   // updates are async, so a second click in the same tick could
   // otherwise slip through before the re-render lands.
@@ -809,7 +809,7 @@ export function MobileChats() {
         toast.success("Room deleted");
       }
       refreshChats();
-      // M45: previews/unread also refresh (same as desktop). No
+      // Previews/unread also refresh (same as desktop). No
       // navigate-away needed here — the Chats list only shows when
       // no room is open, so the open-room case can't occur.
       qc.invalidateQueries({ queryKey: ["thread-previews"] });
@@ -832,7 +832,7 @@ export function MobileChats() {
       isPrivate: boolean;
       createdBy: string | null;
       partnerId?: string;
-      // M96: desktop fallback fields (room description / DM last seen).
+      // Desktop fallback fields (room description / DM last seen).
       description?: string | null;
       partnerLastSeen?: string | null;
       lastActivity: string | null;
@@ -860,7 +860,7 @@ export function MobileChats() {
         id: d.id,
         kind: "direct",
         name: d.partner?.display_name ?? "Direct message",
-        // Audit-2 L36: same as desktop inbox — read the flag from
+        // Same as desktop inbox, read the flag from
         // the DM row instead of hardcoding false.
         isE2EE: !!(d as { is_e2ee?: boolean }).is_e2ee,
         isPrivate: false,
@@ -884,26 +884,26 @@ export function MobileChats() {
     return threads.filter((t) => {
       const okFilter =
         filter === "all" || (filter === "rooms" ? t.kind === "room" : t.kind === "direct");
-      // Audit-3 A4-N26: name-only, like desktop — the preview body
+      // Name-only, like desktop, the preview body
       // (raw E2E1: ciphertext in E2EE rooms) must not be searchable.
       const hay = t.name.toLowerCase();
       return okFilter && (!q || hay.includes(q));
     });
   }, [threads, filter, search]);
 
-  // M81: reset to defaults on success AND cancel — an E2EE room
+  // Reset to defaults on success AND cancel, an E2EE room
   // created once used to leave E2EE checked for the next room,
   // silently encrypting a room the user didn't ask to encrypt.
   const closeCreateForm = () => {
     setShowCreate(false);
     setRoomName("");
-    // M97: description resets with the form (M81 pattern).
+    // Description resets with the form.
     setRoomDesc("");
     setIsPrivate(true);
     setIsE2EE(false);
   };
 
-  // Audit-2 M44: system Back closes the create form instead of
+  // System Back closes the create form instead of
   // exiting the page; a typed name/description asks first.
   useSubViewBack(
     showCreate,
@@ -915,20 +915,20 @@ export function MobileChats() {
     e.preventDefault();
     const name = roomName.trim();
     if (!name) return;
-    // Audit-2 M28: ref guard — same double-submit race as the desktop
+    // Ref guard, same double-submit race as the desktop
     // create form (state flips async; fast double-Enter → two rooms).
     if (creatingRef.current) return;
     creatingRef.current = true;
     setCreating(true);
     try {
-      // M97: description passed (server zod: optional, max 280).
+      // Description passed (server zod: optional, max 280).
       // Empty → undefined → server stores null (not "").
       const room = await create({
         data: { name, description: roomDesc.trim() || undefined, isPrivate, isE2EE },
       });
       setRoomName("");
       closeCreateForm();
-      // Audit-2 L63: desktop's toast tells the user where to add
+      // Desktop's toast tells the user where to add
       // members; mobile's bare "Room created" left a private room
       // with only its creator and no hint.
       toast.success(
@@ -945,7 +945,7 @@ export function MobileChats() {
 
   return (
     <>
-      {/* Audit-2 M55: visible when the chats realtime channel is down. */}
+      {/* Visible when the chats realtime channel is down. */}
       {!chatsLive && (
         <span
           className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400"
@@ -960,7 +960,7 @@ export function MobileChats() {
         <Icon name="search" />
         <input
           type="search"
-          // M85: was "Search chats and people" — this matches chats
+          // Was "Search chats and people", this matches chats
           // (+ preview bodies), never people.
           placeholder="Search chats"
           autoComplete="off"
@@ -991,7 +991,7 @@ export function MobileChats() {
       >
         {showCreate ? "Cancel" : "New room +"}
       </button>
-      {/* M79: retry surface — unread/preview failures used to render
+      {/* Retry surface, unread/preview failures used to render
           as an empty-looking list with no hint anything failed. */}
       {(unreadError || previewError || membershipsError) && (
         <button
@@ -1087,7 +1087,7 @@ export function MobileChats() {
             />
             End-to-end encrypted — only members can read messages
           </label>
-          {/* Audit-3 A6-N12: desktop's blocked-send warning, verbatim. */}
+          {/* Desktop's blocked-send warning, verbatim. */}
           <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6B7280" }}>
             Members without encryption set up can&apos;t be sent messages.
           </p>
@@ -1130,7 +1130,7 @@ export function MobileChats() {
             const preview = previewMap.get(t.id);
             const unread = unreadMap.get(t.id) ?? 0;
             const mine = preview?.user_id === user?.id;
-            // M96: desktop fallback port — a no-message conversation
+            // Desktop fallback port, a no-message conversation
             // used to render a blank preview line. Rooms fall back to
             // the description ("No messages yet"), DMs to Online /
             // Last-seen (same text as desktop inbox-pane).
@@ -1153,7 +1153,7 @@ export function MobileChats() {
                     ? `${mine ? "You" : preview.display_name}: 📎 File`
                     : preview.type === "call"
                       ? `${mine ? "You" : preview.display_name}: ${callPreviewText(preview.body)}`
-                      // Audit-3 A4-N32: lock label only in E2EE rooms.
+                      // Lock label only in E2EE rooms.
                       : (preview.body ?? "").trim().startsWith("E2E1:") && t.isE2EE
                       ? `${mine ? "You" : preview.display_name}: 🔒 Encrypted message`
                       : `${mine ? "You" : preview.display_name}: ${(preview.body ?? "").trim()}`
@@ -1166,7 +1166,7 @@ export function MobileChats() {
                 className="chat-row"
                 style={{ textDecoration: "none", color: "inherit" }}
                 onKeyDown={(e) => {
-                  // Audit-4 M26: keyboard opener for the chat menu —
+                  // Keyboard opener for the chat menu,
                   // the row previously had only onContextMenu +
                   // onTouchStart, so a keyboard-only user could never
                   // Pin/Mute/Mark-as-read/Delete/Leave. Shift+F10 is
@@ -1184,7 +1184,7 @@ export function MobileChats() {
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  // Audit-4 M26: a keyboard-triggered contextmenu
+                  // A keyboard-triggered contextmenu
                   // (Menu key) has clientX/Y = 0 — anchor to the row
                   // instead of the top-left corner.
                   if (e.clientX === 0 && e.clientY === 0) {
@@ -1202,7 +1202,7 @@ export function MobileChats() {
                   lpTimer.current = window.setTimeout(() => {
                     suppressClickFor.current = t.id;
                     openChatMenu(t, touch.clientX, touch.clientY);
-                    // Audit-2 L51: NO 600ms clear timer — the old timer
+                    // NO 600ms clear timer, the old timer
                     // cleared the suppress while the finger was still
                     // down on a >600ms hold, so the lift-click navigated
                     // and unmounted the just-opened menu. The suppress
@@ -1220,7 +1220,7 @@ export function MobileChats() {
                 onTouchEnd={cancelLongPress}
                 onTouchCancel={cancelLongPress}
                 onClick={(e) => {
-                  // Audit-2 L51: the long-press suppress is consumed by
+                  // The long-press suppress is consumed by
                   // the NEXT click. Same row → swallow it (the lift
                   // after the hold). Any other row → clear and let it
                   // navigate normally (a stale suppress must never eat
@@ -1274,8 +1274,8 @@ export function MobileChats() {
         )}
       </div>
 
-      {/* Audit-4 L59: rooms beyond the first 200 are one tap away
-          (M5 desktop parity; MobileCalls "Load older calls" pattern). */}
+      {/* Rooms beyond the first 200 are one tap away
+          (desktop parity; MobileCalls "Load older calls" pattern). */}
       {!isLoading && !roomsError && filtered.length > 0 && hasNextPage && (
         <div style={{ display: "flex", justifyContent: "center", padding: "12px 0" }}>
           <button
@@ -1293,7 +1293,7 @@ export function MobileChats() {
       <ChatMenu
         menu={chatMenu}
         inMobileShell
-        // Audit-2 L51: a menu dismissed without a click (Escape /
+        // A menu dismissed without a click (Escape /
         // backdrop / item action) must also release the long-press
         // suppress — otherwise the next tap on the same row is eaten.
         onClose={() => {
@@ -1366,7 +1366,7 @@ export function MobilePeople() {
   const { startCall } = useCall();
   const [search, setSearch] = useState("");
 
-  // Audit-2 M42: same as M41 — a listUsers failure used to render as
+  // Same pattern: a listUsers failure used to render as
   // "No people found", so the user kept changing their search while
   // the fetch itself had failed. Error state + retry, before empty.
   const {
@@ -1381,11 +1381,11 @@ export function MobilePeople() {
         console.warn("[people] listUsers failed:", err);
         throw err;
       }),
-    // Audit-4 M19: same as desktop People — presence goes stale
+    // Same as desktop People, presence goes stale
     // while open without polling (the profiles subscription can
     // never deliver other users' presence: heartbeat writes only
     // `presence`, `presence` is never in the Realtime publication
-    // per §M53, and post-C3 the profiles policy is own-row-only).
+    // and the profiles policy is own-row-only).
     // 30s polling keeps the dots inside the 120s staleness window.
     refetchInterval: 30_000,
   });
@@ -1393,17 +1393,17 @@ export function MobilePeople() {
   // Live presence: without this, People is a fetch-time snapshot and
   // online / last-seen freezes until the view remounts (desktop already
   // subscribes to profiles changes — mobile did not).
-  // Audit-2 M55: track the channel's liveness (room view's rtLive
+  // Track the channel's liveness (room view's rtLive
   // pattern) — a failed subscribe used to fail silently.
   const [peopleLive, setPeopleLive] = useState(false);
   const peopleDisconnectedRef = useRef(false);
   const qc = useQueryClient();
   useEffect(() => {
-    // Audit-6 B-D1: this channel watched public.profiles — dead
-    // since §C3 (own-row-only RLS). It now watches the presence
-    // table (LOW-13), whose read policy delivers visible users'
+    // This channel watched public.profiles, dead
+    // since (own-row-only RLS). It now watches the presence
+    // table, whose read policy delivers visible users'
     // rows, so the People list's online state is actually live.
-    // M35: invalidation throttled — presence ticks arrive for
+    // Invalidation throttled, presence ticks arrive for
     // every online user every ~25s.
     let alive = true;
     let lastProfilesInvalidate = 0;
@@ -1415,7 +1415,7 @@ export function MobilePeople() {
         lastProfilesInvalidate = now;
         qc.invalidateQueries({ queryKey: ["users"] });
       })
-      // Audit-2 M55: status callback (was a bare .subscribe()). On
+      // Status callback (was a bare .subscribe()). On
       // re-SUBSCRIBED after a disconnect, refresh — presence updates
       // were missed while the socket was down.
       .subscribe((status) => {
@@ -1447,9 +1447,9 @@ export function MobilePeople() {
     return (userList ?? []).filter((u) => !q || u.display_name.toLowerCase().includes(q));
   }, [userList, search]);
 
-  // Audit-2 M46: per-user in-flight guard for getOrCreateDm. The REF
+  // Per-user in-flight guard for getOrCreateDm. The REF
   // is the guard (a state-only check reads stale state on a
-  // same-tick double-tap — the exact race being fixed, see M28);
+  // same-tick double-tap, the exact race being fixed);
   // the state mirrors it so the button disables while pending.
   const pendingDmRef = useRef(new Set<string>());
   const [pendingDm, setPendingDm] = useState<ReadonlySet<string>>(new Set());
@@ -1474,7 +1474,7 @@ export function MobilePeople() {
         <h2>People</h2>
         <p>Find someone and start a conversation.</p>
       </div>
-      {/* Audit-2 M55: visible when the people realtime channel is down. */}
+      {/* Visible when the people realtime channel is down. */}
       {!peopleLive && (
         <span
           className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400"
@@ -1527,7 +1527,7 @@ export function MobilePeople() {
           </div>
         ) : (
           filtered.map((u) => (
-            // Audit-2 L56: rows are keyboard-operable — Enter/Space
+            // Rows are keyboard-operable, Enter/Space
             // opens the DM (the row's primary action; the Message /
             // Call / Video buttons stay separately focusable).
             <div
@@ -1537,7 +1537,7 @@ export function MobilePeople() {
               aria-label={`Message ${u.display_name}`}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
-                  // Audit-4 M24: ignore keys from a nested
+                  // Ignore keys from a nested
                   // interactive element (Message / Call / Video
                   // button) — without this, Enter/Space on a Call
                   // button ALSO opened the DM (double action: the
@@ -1556,7 +1556,7 @@ export function MobilePeople() {
                   className="h-full w-full rounded-[17px]"
                   fallbackClassName="rounded-[17px] bg-transparent text-inherit"
                 />
-                {/* Audit-2 L62: the `.avatar .online` dot style already
+                {/* The `.avatar .online` dot style already
                     existed in MOBILE_CSS but no row rendered it — the
                     text alone said "Online now". Dot + text now. */}
                 {isUserOnline(u.last_seen_at) ? (
@@ -1591,7 +1591,7 @@ export function MobilePeople() {
                 >
                   <Icon name="phone" />
                 </button>
-                {/* H43: video-call button (was voice-only; desktop has both). */}
+                {/* Video-call button (was voice-only; desktop has both). */}
                 <button
                   type="button"
                   className="small-pill call"
@@ -1612,7 +1612,7 @@ export function MobilePeople() {
 /* ---------------------------------- Calls ---------------------------------- */
 
 function callLabel(r: CallRecord): string {
-  // Audit-2 L55: a 30s call rendered "· 0 min" — show "<1 min" under 60s.
+  // A 30s call rendered "· 0 min", show "<1 min" under 60s.
   const dur =
     r.duration_seconds > 0
       ? ` · ${r.duration_seconds < 60 ? "<1 min" : `${Math.floor(r.duration_seconds / 60)} min`}`
@@ -1637,8 +1637,8 @@ export function MobileCalls() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [clearingAll, setClearingAll] = useState(false);
 
-  // Audit-2 L49: cursor pages (was a hard 50-row cap). The ["calls"]
-  // key is unchanged, so the M43 realtime invalidation still
+  // Cursor pages (was a hard 50-row cap). The ["calls"]
+  // key is unchanged, so the realtime invalidation still
   // refreshes every page.
   const {
     data: pages,
@@ -1656,7 +1656,7 @@ export function MobileCalls() {
   });
   const calls = pages?.pages.flatMap((p) => p.calls) ?? [];
 
-  // Audit-2 L49: delete one row / clear all — confirm first, then
+  // Delete one row / clear all, confirm first, then
   // invalidate ["calls"] so both lists re-read.
   const onDeleteOne = async (id: string, peerName: string) => {
     if (!window.confirm(`Delete this call with ${peerName} from your history?`)) return;
@@ -1683,9 +1683,9 @@ export function MobileCalls() {
     }
   };
 
-  // M43: same as DesktopCalls — a call ending on another device/tab
+  // Same as DesktopCalls, a call ending on another device/tab
   // writes a new `calls` row; subscribe so history refreshes live.
-  // Audit-3 A6-N6: M55 liveness (was a bare .subscribe()) — track the
+  // Liveness (was a bare .subscribe()), track the
   // channel's liveness; on re-SUBSCRIBED after a disconnect, refresh
   // ["calls"] (events were missed while the socket was down).
   const [callsLive, setCallsLive] = useState(false);
@@ -1697,7 +1697,7 @@ export function MobileCalls() {
       .on("postgres_changes", { event: "*", schema: "public", table: "calls" }, () => {
         qc.invalidateQueries({ queryKey: ["calls"] });
       })
-      // Audit-3 A6-N6: status callback (was a bare .subscribe()). On
+      // Status callback (was a bare .subscribe()). On
       // re-SUBSCRIBED after a disconnect, refresh — call-history
       // events were missed while the socket was down.
       .subscribe((status) => {
@@ -1738,7 +1738,7 @@ export function MobileCalls() {
         <h2>Calls</h2>
         <p>Stay close, voice by voice.</p>
       </div>
-      {/* Audit-3 A6-N6: visible when the calls realtime channel is down. */}
+      {/* Visible when the calls realtime channel is down. */}
       {!callsLive && (
         <span
           className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400"
@@ -1795,8 +1795,8 @@ export function MobileCalls() {
             <h3>Loading calls…</h3>
           </div>
         ) : isError ? (
-          // M19: a load failure is NOT "no calls found" — say so.
-          // Audit-2 L52: offer a retry instead of a dead end.
+          // A load failure is NOT "no calls found", say so.
+          // Offer a retry instead of a dead end.
           <div className="empty-state">
             <div className="empty-icon">
               <Icon name="phone" />
@@ -1822,7 +1822,7 @@ export function MobileCalls() {
           </div>
         ) : (
           filtered.map((r) => (
-            // Audit-2 L56: rows are keyboard-operable — Enter/Space
+            // Rows are keyboard-operable, Enter/Space
             // redials (the row's primary action; the callback button
             // stays separately focusable).
             <div
@@ -1832,7 +1832,7 @@ export function MobileCalls() {
               aria-label={`Call back ${r.peer_name}`}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
-                  // Audit-4 M25: same as M24 (person row) — ignore
+                  // Same as (person row), ignore
                   // keys from a nested interactive element (Delete
                   // / Callback buttons) — without this, Enter/Space
                   // on Delete ALSO redialed (delete + redial), and
@@ -1882,7 +1882,7 @@ export function MobileCalls() {
               <button
                 type="button"
                 className="call-back"
-                // H43: callback with the row's own type — a video-call
+                // Callback with the row's own type, a video-call
                 // history row used to callback with "voice". Icon matches.
                 aria-label={`${r.type === "video" ? "Video call" : "Call"} ${r.peer_name}`}
                 onClick={() => void startCall(r.peer_id, r.peer_name, r.type === "video" ? "video" : "voice")}
@@ -1893,7 +1893,7 @@ export function MobileCalls() {
           ))
         )}
       </div>
-      {/* Audit-2 L49: clear-all + older pages. */}
+      {/* Clear-all + older pages. */}
       {!isLoading && !isError && (calls ?? []).length > 0 && (
         <div style={{ display: "flex", justifyContent: "center", gap: 12, padding: "12px 0" }}>
           {hasNextPage && (
@@ -1929,7 +1929,7 @@ const PRIVACY_SECTIONS: { key: PrivacyKey; title: string; sub: string }[] = [
   { key: "isNamePublic", title: "Name", sub: "Your display name" },
   { key: "isBioPublic", title: "Bio", sub: "A line or two about you" },
   { key: "isStatusPublic", title: "Status", sub: "What you're up to" },
-  // Audit-2 L70: lock-screen privacy (not profile visibility — the
+  // Lock-screen privacy (not profile visibility, the
   // sub copy below special-cases this row to On/Off wording).
   { key: "showNotificationPreviews", title: "Show message previews", sub: "In notifications" },
 ];
@@ -1969,22 +1969,22 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
   });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  // M80: object-URL lifecycle (revoke on replace + unmount).
+  // Object-URL lifecycle (revoke on replace + unmount).
   const avatarPreviewUrl = useObjectUrl();
   const [saving, setSaving] = useState(false);
-  // Audit-3 A6-N5: ref guard mirroring MobileChangePassword (A6-N4) —
+  // Ref guard mirroring MobileChangePassword,
   // state updates are async, so a fast double-click runs onSave twice
   // before the re-render disables the button (two avatar uploads →
-  // the first file orphaned; see M80). Set only after validation
+  // the first file orphaned;). Set only after validation
   // passes, cleared in finally.
   const savingRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
-  // Audit-4 H5: per-field touched set — the old single dirtyRef
+  // Per-field touched set, the old single dirtyRef
   // blocked ALL hydration once ANY field was touched, so a name
   // typed before ["me"] arrived left bio/status/privacy at their
   // defaults and Save wiped them (bio/status -> null, privacy ->
   // all Public). Now each field hydrates independently unless THAT
-  // field was edited. (Audit-2 L58's protection is preserved per
+  // field was edited. (protection is preserved per
   // field: a late ["me"] arrival never overwrites an edited field.)
   const touchedRef = useRef<Set<string>>(new Set());
 
@@ -2014,7 +2014,7 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
     }
   }, [profile, hydrated]);
 
-  // Audit-2 M44: system Back closes the editor instead of exiting
+  // System Back closes the editor instead of exiting
   // the page; an edited-but-unsaved field asks first.
   useSubViewBack(true, onBack, () => {
     if (!hydrated) return false;
@@ -2035,7 +2035,7 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
     const f = e.target.files?.[0];
     if (e.target) e.target.value = "";
     if (!f) return;
-    // Audit-3 A6-N10: same raster allowlist + 5 MB cap as uploadAvatar
+    // Same raster allowlist + 5 MB cap as uploadAvatar
     // (upload.ts) — reject here with an immediate toast instead of
     // showing a preview that fails at Save (SVG / oversized files).
     const AVATAR_ALLOWED_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp"];
@@ -2054,7 +2054,7 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
   const onSave = async () => {
     if (!user?.id) return;
     if (savingRef.current) return;
-    // Audit-4 H5: never save before the server profile has hydrated
+    // Never save before the server profile has hydrated
     // — the pre-hydration defaults (bio/status "", privacy all true)
     // would wipe the user's bio/status and reset privacy to Public.
     if (!hydrated) {
@@ -2067,14 +2067,14 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
     }
     savingRef.current = true;
     setSaving(true);
-    // M80: hoisted so the catch can clean up the uploaded avatar.
+    // Hoisted so the catch can clean up the uploaded avatar.
     let avatarPath: string | undefined;
     try {
       if (avatarFile) avatarPath = await uploadAvatar(avatarFile, user.id);
       const res = await update({
         data: {
           displayName: displayName.trim(),
-          // H41: null = clear the field (see profile-dialog).
+          // Null = clear the field (see profile-dialog).
           bio: bio.trim() || null,
           customStatus: customStatus.trim() || null,
           ...(avatarPath ? { avatarPath } : {}),
@@ -2084,22 +2084,22 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
       qc.invalidateQueries({ queryKey: ["me"] });
       qc.invalidateQueries({ queryKey: ["users"] });
       qc.invalidateQueries({ queryKey: ["avatar", user.id] });
-      // Audit-2 L70: the in-app notifier caches the preview pref.
+      // The in-app notifier caches the preview pref.
       qc.invalidateQueries({ queryKey: ["my-preview-pref"] });
       toast.success("Profile updated");
       if (res.warning) toast.warning(res.warning);
       onBack();
     } catch (err) {
-      // M80: the avatar upload already landed — delete the orphan so
+      // The avatar upload already landed, delete the orphan so
       // a failed save doesn't leave a stray file in storage
       // (same pattern as the room page's failed-send cleanup).
       if (avatarPath) {
         try {
-          // Audit-3 A8-N17: storage deletes go through the server
+          // Storage deletes go through the server
           // fn (client DELETE policy dropped).
           await deleteOwnFile({ data: { path: avatarPath } });
         } catch {
-          // Best-effort — the orphan is unreachable (M18 policy) but
+          // Best-effort, the orphan is unreachable (policy) but
           // still consumes storage; log for a later sweep.
           console.warn("[profile] orphan avatar cleanup failed:", avatarPath);
         }
@@ -2111,7 +2111,7 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
     }
   };
 
-  // Audit-7 D2 (extended): shared letters-only initialsOf — this
+  // Shared letters-only initialsOf, this
   // inline copy rendered "HAMZA (Admin)" as "H(".
   const initials = initialsOf(displayName || profile?.display_name || "U");
 
@@ -2133,7 +2133,7 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
         tabIndex={0}
         aria-label="Change profile picture"
         onKeyDown={(e) => {
-          // Audit-4 L48: this was a mouse-only "button" — role="button"
+          // This was a mouse-only "button", role="button"
           // without focusability is a false affordance, so keyboard /
           // screen-reader users could never reach "Change photo".
           // Enter / Space open the file picker like a click (WAI-ARIA
@@ -2212,7 +2212,7 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
             <div className="p-title">{s.title}</div>
             <div className="p-sub">
               {s.key === "showNotificationPreviews"
-                ? // Audit-2 L70: this row is notification previews,
+                ? // This row is notification previews,
                   // not profile visibility — On/Off wording.
                   privacy[s.key]
                   ? "On · Notifications show the message text"
@@ -2246,7 +2246,7 @@ function MobileProfileInfo({ onBack }: { onBack: () => void }) {
 
 /* ----------------------------------- You ----------------------------------- */
 
-// M94: mobile credential rotation (mirrors the desktop
+// Mobile credential rotation (mirrors the desktop
 // ChangeCredentialsDialog; same account-security.ts helpers).
 function MobileChangePassword({ onBack }: { onBack: () => void }) {
   const { user } = useAuth();
@@ -2255,20 +2255,20 @@ function MobileChangePassword({ onBack }: { onBack: () => void }) {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
-  // Audit-3 A6-N4: ref guard mirrors deletingRef/creatingRef — state
+  // Ref guard mirrors deletingRef/creatingRef, state
   // updates are async, so a fast double-click in the same tick runs
   // onSave twice before the re-render disables the button (second
   // re-auth lands after the first update → spurious error toast after
   // a success toast). Set only after validation passes, cleared in
   // finally — validation-failure clicks never engage it.
   const savingRef = useRef(false);
-  // Audit-2 M44: system Back closes the form instead of exiting
+  // System Back closes the form instead of exiting
   // the page; typed-but-unsaved passwords ask first.
   useSubViewBack(true, onBack, () => current !== "" || next !== "" || confirm !== "");
   const onSave = async () => {
     if (!user) return;
     if (savingRef.current) return;
-    // Audit-2 L20: instant validation — the Save button is
+    // Instant validation, the Save button is
     // type="button" outside a <form>, so HTML required alone would
     // not stop an empty submit.
     if (!current.trim()) {
@@ -2286,12 +2286,12 @@ function MobileChangePassword({ onBack }: { onBack: () => void }) {
     savingRef.current = true;
     setSaving(true);
     try {
-      // Audit-4 M1: the set goes through the server fn (policy
+      // The set goes through the server fn (policy
       // enforced server-side) — see account-security.ts.
       const { signedOutEverywhere } = await changePassword(user, current, next, confirm, (pw) =>
         setPassword({ data: { newPassword: pw } }),
       );
-      // M7: changePassword revoked every session (global sign-out) —
+      // ChangePassword revoked every session (global sign-out),
       // the user re-logs in with the new password.
       toast.success(
         signedOutEverywhere
@@ -2366,19 +2366,19 @@ function MobileChangeEmail({ onBack }: { onBack: () => void }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [saving, setSaving] = useState(false);
-  // Audit-3 A6-N5: ref guard mirroring MobileChangePassword (A6-N4) —
+  // Ref guard mirroring MobileChangePassword,
   // a same-tick double-click used to send two changeEmail calls
   // (duplicate confirmation links).
   const savingRef = useRef(false);
   const [emailSent, setEmailSent] = useState(false);
-  // Audit-2 M44: system Back closes the form instead of exiting the
+  // System Back closes the form instead of exiting the
   // page; a typed-but-unsent change asks first. After the link is
   // sent there is nothing unsaved left to protect.
   useSubViewBack(true, onBack, () => !emailSent && (current !== "" || next !== ""));
   const onSave = async () => {
     if (!user) return;
     if (savingRef.current) return;
-    // Audit-2 L20: instant validation (same type="button" note as
+    // Instant validation (same type="button" note as
     // MobileChangePassword — HTML required alone enforces nothing).
     if (!current.trim()) {
       toast.error("Enter your current password.");
@@ -2462,18 +2462,18 @@ export function MobileYou() {
   const getVapidKey = useServerFn(getVapidPublicKey);
   const removePush = useServerFn(removePushSubscription);
   const checkEndpoint = useServerFn(checkPushEndpoint);
-  // M98: push diagnostics (desktop parity) — setup status, test push,
+  // Push diagnostics (desktop parity), setup status, test push,
   // per-device registration indicator.
   const pushCheck = useServerFn(checkPushSetup);
   const testPush = useServerFn(sendTestPush);
   const [testing, setTesting] = useState(false);
   const [deviceRegistered, setDeviceRegistered] = useState<boolean | null>(null);
-  // Audit-2 M43: desktop parity — the toggle flips notifOn BEFORE
+  // Desktop parity, the toggle flips notifOn BEFORE
   // subscribeToPush finishes, so this effect's first run sees no
   // endpoint and sets a false red "not registered". deviceCheckId
   // lets the toggle force a re-check AFTER subscribe completes.
   const [deviceCheckId, setDeviceCheckId] = useState(0);
-  // M99: self-heal failure, surfaced in the diagnostics below.
+  // Self-heal failure, surfaced in the diagnostics below.
   const healFailure = usePushHealFailure();
   const [notifOn, setNotifOn] = useState(isNotificationsEnabled());
   useEffect(() => {
@@ -2504,7 +2504,7 @@ export function MobileYou() {
   }, [notifOn, checkEndpoint, deviceCheckId]);
   const {
     data: pushStatus,
-    // Audit-2 L59: a checkPushSetup failure used to render NOTHING
+    // A checkPushSetup failure used to render NOTHING
     // (no diagnostics, no test button) — the user never learned the
     // check itself had failed.
     isError: pushStatusError,
@@ -2518,7 +2518,7 @@ export function MobileYou() {
   const visSavingRef = useRef(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // M94: in-app credential rotation.
+  // In-app credential rotation.
   const [credMode, setCredMode] = useState<"password" | "email" | null>(null);
 
   const { data: meData } = useQuery({ queryKey: ["me"], queryFn: () => getProfile() });
@@ -2528,7 +2528,7 @@ export function MobileYou() {
     | undefined;
   const isPublic = myProfile?.is_public ?? true;
   const toggleVisibility = async () => {
-    // Audit-4 L58: same-tick double-submit guard (L41 pattern).
+    // Same-tick double-submit guard.
     // setVisSaving(true) is async state, so a same-tick second tap
     // fired a second update({isPublic: next}) + a second toast
     // before `disabled` could take effect. The ref is synchronous.
@@ -2537,7 +2537,7 @@ export function MobileYou() {
     const next = !isPublic;
     setVisSaving(true);
     try {
-      // H41: send ONLY the field being toggled (partial update) — the
+      // Send ONLY the field being toggled (partial update), the
       // old code re-sent displayName/bio/customStatus, wiping bio/status
       // and overwriting the name if the profile hadn't loaded yet.
       const res = await update({
@@ -2557,7 +2557,7 @@ export function MobileYou() {
     }
   };
 
-  // M78: the profile row wins (same as desktop profile.tsx). The old
+  // The profile row wins (same as desktop profile.tsx). The old
   // code read auth-metadata, which the server-side updateUserById
   // sync doesn't refresh in the live session object — so a rename
   // stayed invisible until the next session refresh. The ["me"]
@@ -2569,7 +2569,7 @@ export function MobileYou() {
     user?.email ??
     "You";
 
-  // H18: mirror the desktop push round-trip. The old toggle only flipped
+  // Mirror the desktop push round-trip. The old toggle only flipped
   // a localStorage flag — "Notifications on" showed but no push
   // subscription was created (no background/closed-app push), and "Off"
   // left the existing subscription alive (the SW doesn't check
@@ -2580,11 +2580,11 @@ export function MobileYou() {
       return;
     }
     if (notifOn) {
-      // M31: don't claim OFF until the server row is verified gone —
+      // Don't claim OFF until the server row is verified gone,
       // a failed delete leaves the row, and the server keeps pushing
       // to a browser whose user turned notifications OFF.
       try {
-        // Audit-4 L22: only attempt the push removal when push is
+        // Only attempt the push removal when push is
         // supported — a browser that never supported push has no
         // row to remove (unsubscribeFromPush throws when
         // unsupported); the OFF claim below is then local-only.
@@ -2596,9 +2596,9 @@ export function MobileYou() {
         }
         setNotificationsEnabled(false);
         setNotifOn(false);
-        // M99: notifications off makes a stale heal failure moot.
+        // Notifications off makes a stale heal failure moot.
         clearPushHealFailure();
-        // Audit-4 L40: the removed row must drop out of the
+        // The removed row must drop out of the
         // Registered devices list.
         void qc.invalidateQueries({ queryKey: ["my-push-subscriptions"] });
         toast.success("Notifications off");
@@ -2625,14 +2625,14 @@ export function MobileYou() {
     if (pushSupported()) {
       try {
         const keys = await subscribeToPush((sub: PushKeys) => savePush({ data: sub }), () => getVapidKey());
-        // Audit-2 M43: re-check device status now that the
+        // Re-check device status now that the
         // subscription roundtrip finished (desktop parity — without
         // this the effect's early run leaves a stuck false red).
         setDeviceCheckId((n) => n + 1);
         if (keys) {
-          // M99: manual re-subscribe succeeded — the heal failure is stale.
+          // Manual re-subscribe succeeded, the heal failure is stale.
           clearPushHealFailure();
-          // Audit-4 L40: the newly saved row must appear in the
+          // The newly saved row must appear in the
           // Registered devices list.
           void qc.invalidateQueries({ queryKey: ["my-push-subscriptions"] });
           toast.success("Notifications enabled — you'll be pinged even with the app closed.");
@@ -2654,7 +2654,7 @@ export function MobileYou() {
   };
 
   const doSignOut = async () => {
-    // M47: only navigate on success.
+    // Only navigate on success.
     try {
       await signOut();
       navigate({ to: "/", replace: true });
@@ -2663,10 +2663,10 @@ export function MobileYou() {
     }
   };
 
-  // Audit-2 M8: global sign-out — revokes the session on EVERY device
+  // Global sign-out, revokes the session on EVERY device
   // (a copied refresh token dies too) and stops pushes everywhere.
   const doSignOutEverywhere = async () => {
-    // M47: only navigate on success.
+    // Only navigate on success.
     try {
       await signOut({ everywhere: true });
       navigate({ to: "/", replace: true });
@@ -2756,7 +2756,7 @@ export function MobileYou() {
                 notifications off and on again.
               </span>
             ) : pushStatus.probeError ? (
-              // Audit-4 L34: the probe failed for a reason OTHER than
+              // The probe failed for a reason OTHER than
               // a missing table (RLS/permission/policy) — don't tell
               // the user to run SQL that cannot help.
               <span style={{ color: "#DC2626" }}>
@@ -2792,9 +2792,9 @@ export function MobileYou() {
               setTesting(true);
               try {
                 const r = await testPush();
-                // Audit-2 L71: surface WHICH device failed, not just
+                // Surface WHICH device failed, not just
                 // the count — the server now returns per-device results.
-                // Audit-4 L25: endpointId disambiguates devices that
+                // EndpointId disambiguates devices that
                 // share a push host (two Chrome devices both report
                 // fcm.googleapis.com).
                 const failed = (r.results ?? []).filter((d) => !d.ok);
@@ -2820,12 +2820,12 @@ export function MobileYou() {
             <span className="arr">›</span>
           </button>
         )}
-        {/* Audit-4 L40: per-device removal — a user at the 20-sub cap
+        {/* Per-device removal, a user at the 20-sub cap
             with stale rows can free a slot here instead of only
             via toggle-OFF (removeAll). */}
         {notifOn && pushStatus?.tableOk && <PushDeviceList variant="mobile" />}
         {(() => {
-          // Audit-2 L45: TURN status surfaced in You settings (desktop parity).
+          // TURN status surfaced in You settings (desktop parity).
           const turn = getTurnStatus();
           return (
             <div className="setting-row">
@@ -2843,13 +2843,13 @@ export function MobileYou() {
           type="button"
           className="setting-row"
           onClick={toggle}
-          // Audit-2 L61: a plain button doesn't announce state — a
+          // A plain button doesn't announce state, a
           // switch does (privacy rows already use role="switch").
           role="switch"
           aria-checked={theme === "dark"}
         >
           <span className="setting-icon">
-            {/* Audit-3 A6-N9: distinct icons — sun/moon follow the theme. */}
+            {/* Distinct icons, sun/moon follow the theme. */}
             <Icon name={theme === "dark" ? "moon" : "sun"} />
           </span>
           <span>Appearance</span>
@@ -2859,7 +2859,7 @@ export function MobileYou() {
           type="button"
           className="setting-row"
           onClick={() => void toggleVisibility()}
-          // H41: disabled until the profile loads — the toggle's state
+          // Disabled until the profile loads, the toggle's state
           // (public/private) is unknown before then, and tapping it
           // early could flip it the wrong way.
           disabled={visSaving || !myProfile}
@@ -2903,7 +2903,7 @@ export function MobileYou() {
         Sign out signs you out on this device only. Sign out everywhere signs you out on all
         devices — use it on a shared or lost device.
       </p>
-      {/* M98: Danger zone (desktop parity) — delete used to be an
+      {/* Danger zone (desktop parity), delete used to be an
           unexplained red row inside the settings list. */}
       <p
         style={{
@@ -2938,7 +2938,7 @@ export function MobileYou() {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         onDeleted={async () => {
-          // M58: same as desktop profile — the account is already
+          // Same as desktop profile, the account is already
           // deleted server-side, so sign out is best-effort; always
           // navigate away (doSignOut would stay put on failure).
           try {

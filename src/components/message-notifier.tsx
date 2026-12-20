@@ -18,7 +18,7 @@ type NewMessage = {
   user_id: string;
   body: string | null;
   type: string | null;
-  // Audit-3 A7-N3: catch-up watermark — the INSERT payload carries the
+  // Catch-up watermark, the INSERT payload carries the
   // full row, so created_at is available here.
   created_at: string | null;
 };
@@ -36,7 +36,7 @@ export function MessageNotifier() {
 
   const roomsRef = useRef(new Map<string, { name: string; is_dm: boolean }>());
   const namesRef = useRef(new Map<string, string>());
-  // Audit-2 M60: namesRef is an LRU cache, capped — it used to grow
+  // NamesRef is an LRU cache, capped, it used to grow
   // forever (one entry per sender ever seen). Touch on hit (delete +
   // re-set moves to the end); evict oldest on insert past the cap.
   const NAMES_CACHE_MAX = 100;
@@ -52,7 +52,7 @@ export function MessageNotifier() {
   };
   const pathRef = useRef(location.pathname);
   pathRef.current = location.pathname;
-  // Audit-2 L70: the viewer's own preview preference (lock-screen
+  // The viewer's own preview preference (lock-screen
   // privacy) — off means in-app notifications show only "New
   // message". Cached forever; the two toggle sites invalidate
   // ["my-preview-pref"] after a successful save. Pre-SQL the column
@@ -66,7 +66,7 @@ export function MessageNotifier() {
         .select("show_notification_previews")
         .eq("id", user!.id)
         .maybeSingle();
-      // Audit-4 M22: THROW on error — the old code returned true
+      // THROW on error, the old code returned true
       // on ANY error, and staleTime: Infinity then pinned
       // previews-ON for the whole session, so a transient lookup
       // failure permanently exposed message previews the viewer
@@ -82,17 +82,17 @@ export function MessageNotifier() {
     staleTime: Infinity,
   });
   const mutedRef = useRef(new Set<string>());
-  // M33: fail-closed flag — when the mute load errors (e.g. the
+  // Fail-closed flag, when the mute load errors (e.g. The
   // is_muted column is missing), the mute state is unknown, so the
   // handler must not notify at all (the old code reset mutedRef to
   // empty = fail open, silently un-muting every chat).
-  // Audit-4 M16: starts TRUE — the mute state is unknown until the
+  // Starts TRUE, the mute state is unknown until the
   // first load resolves. The old `false` init let a realtime INSERT
   // arriving before load() resolved pass the check with mutedRef
   // still empty, so a muted room could ping once per mount/reload.
   // A ping dropped during the first load is the safe direction.
   const muteUnknownRef = useRef(true);
-  // Audit-3 A7-N3: catch-up watermark — created_at of the newest
+  // Catch-up watermark, created_at of the newest
   // notifiable message this notifier has processed (live INSERTs +
   // catch-up). On re-SUBSCRIBED after a disconnect, messages newer
   // than this are fetched and notified (the SW suppresses the system
@@ -100,12 +100,12 @@ export function MessageNotifier() {
   // loses the ping entirely). Initialized to "now" at effect start —
   // pre-mount history is the inbox's job, not a ping storm.
   const lastSeenAtRef = useRef<string | null>(null);
-  // Audit-3 A7-N3: set on CHANNEL_ERROR/TIMED_OUT/CLOSED; catch-up
+  // Set on CHANNEL_ERROR/TIMED_OUT/CLOSED; catch-up
   // runs only when re-SUBSCRIBED with this set (not on first subscribe).
   const notifierDisconnectedRef = useRef(false);
 
   // Muted chats never ping (defensive: the column may not exist yet).
-  // Audit-2 L73: refreshed by a postgres_changes channel on the
+  // Refreshed by a postgres_changes channel on the
   // caller's own room_members rows (mute/unmute lands at once),
   // with a 5-min backstop + visibility reload (was a 30s poll —
   // every tab re-fetched every 30s whether anything changed).
@@ -125,7 +125,7 @@ export function MessageNotifier() {
           muteUnknownRef.current = false;
         }
       } catch {
-        // M33: fail CLOSED — mute state unknown, don't notify. Keep
+        // Fail CLOSED, mute state unknown, don't notify. Keep
         // the last known mutes (don't clear to empty = fail open).
         if (alive) muteUnknownRef.current = true;
       }
@@ -161,9 +161,9 @@ export function MessageNotifier() {
   }, [user?.id]);
 
   // Keep a fresh id -> room directory for notification titles.
-  // M84: this used to load ONCE on mount — a room joined/created
+  // This used to load ONCE on mount, a room joined/created
   // later never appeared, so its notifications fell back to the bare
-  // sender name. Audit-2 L73: refreshed by postgres_changes on
+  // sender name. Refreshed by postgres_changes on
   // rooms + the caller's room_members rows (join/leave/rename lands
   // at once), with a 5-min backstop + visibility reload (was a 30s
   // poll — every tab re-fetched every 30s whether anything changed).
@@ -172,7 +172,7 @@ export function MessageNotifier() {
     let alive = true;
     const load = async () => {
       try {
-        // Audit-4 L59: page through ALL rooms — the old bare call
+        // Page through ALL rooms, the old bare call
         // only read the first 200, so notifications for rooms 201+
         // fell back to the bare sender name (no room title). The
         // loop stops at the first page with no nextCursor, and a
@@ -234,7 +234,7 @@ export function MessageNotifier() {
     const me = user.id;
 
     let alive = true;
-    // Audit-4 L38: initialize the catch-up watermark ONCE — the
+    // Initialize the catch-up watermark ONCE, the
     // old code reset it to "now" on EVERY effect re-run (e.g.
     // when previewsOn resolved), so a re-run after a disconnect
     // but before re-SUBSCRIBED moved the watermark past the
@@ -246,16 +246,16 @@ export function MessageNotifier() {
       lastSeenAtRef.current = new Date().toISOString();
     }
     const notifyForMessage = async (msg: NewMessage) => {
-      // Audit-3 A7-N3: advance the catch-up watermark — every notifiable
+      // Advance the catch-up watermark, every notifiable
       // message flows through here (live INSERTs + catch-up), so a later
       // reconnect never re-notifies the same message.
       if (msg.created_at && (!lastSeenAtRef.current || msg.created_at > lastSeenAtRef.current)) {
         lastSeenAtRef.current = msg.created_at;
       }
       if (!canNotify()) return;
-      // M33: mute state unknown — fail closed, don't notify.
+      // Mute state unknown, fail closed, don't notify.
       if (muteUnknownRef.current) return;
-      // Audit-2 M60: ALWAYS verify membership live before showing
+      // ALWAYS verify membership live before showing
       // a preview. The old code trusted the 30s rooms cache, so a
       // user removed from a room kept getting previews for up to
       // 30s (the cache still contained the room). A removed
@@ -279,10 +279,10 @@ export function MessageNotifier() {
       const viewing = pathRef.current.match(/\/rooms\/([^/?#]+)/)?.[1];
       if (viewing === msg.room_id && !document.hidden) return;
 
-      // Audit-2 M50: when the tab is hidden, the service worker's
+      // When the tab is hidden, the service worker's
       // push notification owns the ping — an in-app Notification
       // here would be a SECOND ping for the same message. Skip;
-      // the SW shows it (its H40 rule only suppresses when a tab
+      // the SW shows it (its rule only suppresses when a tab
       // is visible + in-app). Residual: if push is off/broken AND
       // the tab is hidden, no ping arrives — the same as the
       // SW-only world, and the Profile push diagnostics surface a
@@ -291,14 +291,14 @@ export function MessageNotifier() {
 
       let sender = namesRef.current.get(msg.user_id);
       if (sender) {
-        // Audit-2 M60: LRU touch — a hit marks the sender
+        // LRU touch, a hit marks the sender
         // most-recent so the cap evicts idle senders first.
         namesRef.current.delete(msg.user_id);
         namesRef.current.set(msg.user_id, sender);
       }
       if (!sender) {
-        // Audit-2 C3: sender names come from the privacy-filtered
-        // view (the table is own-row-only now). Pre-§C3 the view
+        // Sender names come from the privacy-filtered
+        // view (the table is own-row-only now). Older the view
         // doesn't exist -> fall back to the table read.
         const viewRes = await supabase
           .from("profiles_public")
@@ -319,12 +319,12 @@ export function MessageNotifier() {
           name = tableRes.data?.display_name;
         }
         sender = name?.trim() || "Someone";
-        // Audit-2 M60: capped LRU insert (was an unbounded set).
+        // Capped LRU insert (was an unbounded set).
         cacheSenderName(msg.user_id, sender);
       }
 
       const room = roomsRef.current.get(msg.room_id);
-      // Audit-4 M12: previews off -> the TITLE must be nameless and
+      // Previews off -> the TITLE must be nameless and
       // roomless too, not just the body. The old code hid only the
       // body while the title still leaked who + which room
       // ("Sender in Room") onto the lock screen.
@@ -336,7 +336,7 @@ export function MessageNotifier() {
 
       showMessageNotification({
         title,
-        // Audit-2 L70: previews off -> "New message" only (the
+        // Previews off -> "New message" only (the
         // viewer's own preference, from ["my-preview-pref"]).
         body: previewsOn ? previewForMessage(msg.type, msg.body) : NOTIFICATION_PREVIEW_HIDDEN,
         tag: `hcroom-msg-${msg.room_id}`,
@@ -344,12 +344,12 @@ export function MessageNotifier() {
       });
     };
 
-    // Audit-3 A7-N3: catch-up on re-SUBSCRIBED after a disconnect — the
+    // Catch-up on re-SUBSCRIBED after a disconnect, the
     // SW suppresses the system push whenever a visible tab exists,
     // assuming THIS notifier will show the message, so a dead notifier
     // meant the message was lost entirely. Fetch messages newer than
     // the watermark and run them through the same notify path (RLS +
-    // the M60 live membership check still gate every message). Capped
+    // the live membership check still gate every message). Capped
     // at 20 (a long outage must not spam 50 pings); the inbox unread
     // badge covers anything past the cap.
     const catchUpMissed = async () => {
@@ -384,13 +384,13 @@ export function MessageNotifier() {
           await notifyForMessage(msg);
         },
       )
-      // Audit-2 H23: the old code called .subscribe() with NO status
+      // The old code called .subscribe() with NO status
       // callback — if this channel failed (CHANNEL_ERROR / TIMED_OUT /
       // CLOSED), nothing logged, nothing retried visibly, no UI. And
       // the SW suppresses the system push whenever a visible in-app
       // tab exists, assuming THIS notifier will show the message —
       // so a dead notifier meant the message was lost entirely
-      // (no in-app, no system notification). Correction to the audit:
+      // (no in-app, no system notification). Correction:
       // the retry itself is NOT missing — the Phoenix layer already
       // re-joins errored/timed-out channels with backoff (see
       // @supabase/phoenix channel.js rejoinTimer), so recreating the
@@ -400,7 +400,7 @@ export function MessageNotifier() {
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           toast.dismiss("notifier-realtime");
-          // Audit-3 A7-N3: catch-up only after a real disconnect
+          // Catch-up only after a real disconnect
           // (not the first subscribe) — see catchUpMissed.
           if (notifierDisconnectedRef.current) {
             notifierDisconnectedRef.current = false;

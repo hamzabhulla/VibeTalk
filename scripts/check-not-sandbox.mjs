@@ -1,4 +1,4 @@
-// Audit-4 L79: refuse to run `build:vercel` inside a Lovable sandbox.
+// Refuse to run `build:vercel` inside a Lovable sandbox.
 //
 // The preset's defineConfig FORCES nitroOpts.preset =
 // "cloudflare-module" when isSandboxEnvironment() is true — even

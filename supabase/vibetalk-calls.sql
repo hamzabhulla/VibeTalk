@@ -15,7 +15,7 @@ create table if not exists public.calls (
   peer_name text not null default 'Unknown',
   type text not null check (type in ('voice', 'video')),
   direction text not null check (direction in ('incoming', 'outgoing')),
-  status text not null check (status in ('completed', 'missed', 'declined', 'failed', 'cancelled')), -- Audit-6 G-B5: aligned with the canonical set in vibetalk-all-pending.sql §2 (§M40 'cancelled' was missing here)
+  status text not null check (status in ('completed', 'missed', 'declined', 'failed', 'cancelled')), -- Aligned with the canonical set in vibetalk-all-pending.sql §2 ('cancelled' was missing here)
   duration_seconds integer not null default 0,
   started_at timestamptz not null default now(),
   ended_at timestamptz
@@ -26,7 +26,7 @@ create index if not exists calls_user_started_idx
 
 alter table public.calls enable row level security;
 
--- SUPERSEDED (audit-2 H34): DDL lives in vibetalk-all-pending.sql §2;
+-- SUPERSEDED: DDL lives in vibetalk-all-pending.sql §2;
 -- policies (calls_select_own, calls_insert_own) live ONLY in
--- vibetalk-audit2-fixes.sql §H34. This file is DDL-only now — safe to
+-- vibetalk-audit2-fixes.sql. This file is DDL-only now, safe to
 -- re-run, but not needed. Do NOT re-add policies here.

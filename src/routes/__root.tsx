@@ -23,7 +23,7 @@ import { savePushSubscription, checkPushEndpoint, getVapidPublicKey } from "@/li
 import { recordPushHealFailure, clearPushHealFailure } from "@/lib/push-heal";
 
 function NotFoundComponent() {
-  // Audit-2 L30: a logged-in user who mistypes a URL got only "Go
+  // A logged-in user who mistypes a URL got only "Go
   // home" (public landing) with no way back to their chats. The
   // notFound slot renders inside <AuthProvider> (RootComponent), so
   // useAuth() is safe here. While the session is still loading the
@@ -81,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "VibeTalk — Private real-time conversations" },
       {
-        // Audit-3 A1-F2: signup is open by email — "Invite-only" was false.
+        // Signup is open by email, "Invite-only" was false.
         name: "description",
         content: "Private real-time chat with rooms and presence.",
       },
@@ -97,7 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
-      // Audit-3 A1-F3: og:image + theme-color live in the ROOT head so
+      // Og:image + theme-color live in the ROOT head so
       // every route inherits them (previously only `/` had them, so
       // sharing /login etc. produced a text-only preview). Values match
       // the landing's own head (same Cloudflare-host URL) — the landing
@@ -113,7 +113,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      // Audit-3 A1-F4: explicit icon links (the favicon previously worked
+      // Explicit icon links (the favicon previously worked
       // only via the browser's implicit /favicon.ico request).
       { rel: "icon", href: "/favicon.ico" },
       { rel: "apple-touch-icon", href: "/og-image.png" },
@@ -121,7 +121,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        // M69: Inter was declared (landing --font + auth-shell) but never
+        // Inter was declared (landing --font + auth-shell) but never
         // loaded, so both always fell back to system-ui. Added here
         // (weights the landing + auth shell actually use).
         href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap",
@@ -135,7 +135,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 /**
- * Audit-2 M18: blocking theme script — runs BEFORE first paint, so a
+ * Blocking theme script, runs BEFORE first paint, so a
  * stored-light user never sees a dark frame. It mirrors
  * readInitialTheme() in use-theme.ts (stored value wins, else
  * prefers-color-scheme: light, else dark). The <html> below keeps
@@ -161,7 +161,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Audit-2 M1: the push effects (SW-message re-save + self-heal) live
+ * The push effects (SW-message re-save + self-heal) live
  * here, INSIDE <AuthProvider>, so they can gate on the real session.
  * Both call AUTHENTICATED server fns — running them logged out fired
  * those fns for anonymous visitors on / and /login, and the auth
@@ -177,15 +177,15 @@ function PushEffects() {
   const checkEndpoint = useServerFn(checkPushEndpoint);
   const getVapidKey = useServerFn(getVapidPublicKey);
 
-  // Audit-2 M72: stash the SERVER VAPID public key where the SW
+  // Stash the SERVER VAPID public key where the SW
   // can read it (IndexedDB) so the SW's pushsubscriptionchange
   // handler can re-subscribe under the authoritative key. Lives
   // in PushEffects (session-gated) because the key comes from an
   // authenticated server fn — RootComponent renders for
-  // anonymous visitors too, and M1 forbids authed calls logged
+  // anonymous visitors too, and forbids authed calls logged
   // out. Anonymous browsers hold no push subscription anyway;
   // the next logged-in open re-stashes + heals.
-  // Audit-4 L28: stash ONLY the server key — NEVER the VITE_
+  // Stash ONLY the server key, NEVER the VITE_
   // fallback. The old code stashed resolveVapidPublicKey() =
   // serverKey ?? fallback, so a server-fn failure/null wrote the
   // bundled VITE_ key to IDB as if it were the server key, and
@@ -235,30 +235,30 @@ function PushEffects() {
     };
   }, [session?.user]);
 
-  // Audit-2 M1: session-gated (see PushEffects header).
-  // M37 + Audit-2 H24: the SW re-subscribes on pushsubscriptionchange
+  // Session-gated (see PushEffects header).
+  // +: the SW re-subscribes on pushsubscriptionchange
   // and signals an open tab — the tab re-derives the LIVE subscription
   // and saves it via the authenticated server fn right away (no gap
-  // until the next app open). H24: the old handler saved the SW-posted
+  // until the next app open). The old handler saved the SW-posted
   // keys directly (savePush({ data: d.keys })) with NO VAPID-staleness
   // check — after a rotation with no tab open, the SW's IDB key is
   // stale, so the saved row was a stale-key subscription (server sends
   // with the new key → 401 → broken push). The SW no longer posts keys
   // at all; this handler always goes through subscribeToPush, which
   // drops a stale sub and subscribes fresh under the current SERVER
-  // key — Audit-3 A7-N1: the getter was missing here, so
+  // key, the getter was missing here, so
   // subscribeToPush fell back to the bundled VITE_ key and the
   // re-saved row was under the wrong key (every send 401d after a
   // rotation). The getter is passed, same as the self-heal below.
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const onMessage = (e: MessageEvent) => {
-      // Audit-2 M1: never call authed server fns logged out — the SW
+      // Never call authed server fns logged out, the SW
       // message fires for any open tab, including / and /login.
       if (!session?.user) return;
       const d = e.data as { type?: string; roomId?: string } | null;
       if (d?.type === "vibetalk-refresh-room") {
-        // Audit-4 L26: ack the SW's postMessage (M57 pattern) —
+        // Ack the SW's postMessage,
         // without this, a click on a still-loading tab loses the
         // refresh (no listener yet, no error). The SW reloads the
         // tab if no ack arrives in 1500ms. Ack = "listener
@@ -268,10 +268,10 @@ function PushEffects() {
         } catch {
           // Ack is best-effort; the SW's reload fallback covers a miss.
         }
-        // Audit-2 L74: the SW focused an already-open room tab after
+        // The SW focused an already-open room tab after
         // a notification click — the message that triggered the
         // notification wasn't in the list yet. Refresh this room's
-        // queries (the same keys A7-N2's room channel invalidates).
+        // queries (the same keys the room channel invalidates).
         if (d.roomId) {
           void queryClient.invalidateQueries({ queryKey: ["messages", d.roomId] });
           void queryClient.invalidateQueries({ queryKey: ["receipts", d.roomId] });
@@ -284,7 +284,7 @@ function PushEffects() {
       if (Notification.permission !== "granted") return;
       void (async () => {
         try {
-          // Audit-3 A7-N1: pass the server-VAPID getter (same as the
+          // Pass the server-VAPID getter (same as the
           // self-heal below) — without it, subscribeToPush falls back
           // to the bundled VITE_ key, and after a rotation the
           // re-saved row is under the wrong key (sends 401).
@@ -298,11 +298,11 @@ function PushEffects() {
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, [savePush, getVapidKey, session]);
 
-  // Audit-2 M1: session-gated (see PushEffects header).
+  // Session-gated (see PushEffects header).
   // Self-heal the push subscription: if the user enabled notifications but
   // the browser/server registrations drifted apart (cleared data, expired
   // 404/410 cleanup, etc.), silently repair it so push keeps working.
-  // M99: also re-runs when the tab becomes visible / the window regains
+  // Also re-runs when the tab becomes visible / the window regains
   // focus — a subscription that expires mid-session used to stay broken
   // until a reload. Failures are recorded (push-heal.ts) and surfaced
   // in the Profile diagnostics instead of being swallowed. Re-runs are
@@ -312,7 +312,7 @@ function PushEffects() {
     let healing = false;
     let lastRun = 0;
     const runHeal = async () => {
-      // Audit-2 M1: SESSION GATE — the heal calls authed server fns
+      // SESSION GATE, the heal calls authed server fns
       // (checkEndpoint / savePush). Logged out (or while auth is still
       // loading) it must not run at all: the old code fired them for
       // anonymous visitors on / and /login, and the auth rejection
@@ -329,26 +329,26 @@ function PushEffects() {
           return;
         }
         if (Notification.permission !== "granted") return;
-        // Audit-2 L78: lastRun is stamped only once the heal actually
+        // LastRun is stamped only once the heal actually
         // proceeds past the no-op early returns — the old code
         // stamped it before them, so a notifications-OFF page visit
         // consumed the 60s heal slot and the next real run (toggle
         // ON within 60s) was throttled away.
         lastRun = Date.now();
-        // Audit-4 L29: bounded wait for the SW registration (see
+        // Bounded wait for the SW registration (see
         // serviceWorkerReady) — a hung `ready` used to stick here
         // with healing=true forever and no failure recorded. The
         // timeout rejects into the catch below (failure recorded,
         // finally resets healing).
         const reg = await serviceWorkerReady();
         const sub = await reg.pushManager.getSubscription();
-        // Audit-2 M72: staleness is judged against the SERVER key.
+        // Staleness is judged against the SERVER key.
         const effectiveKey = await resolveVapidPublicKey(() => getVapidKey());
         if (!sub || pushSubscriptionVapidStale(sub, effectiveKey)) {
           // Browser lost it — or it was created under a rotated-out
-          // VAPID key (M38: every send would 401/403). Resubscribe
+          // VAPID key (every send would 401/403). Resubscribe
           // and save (subscribeToPush drops a stale sub first).
-          // Audit-4 M17: subscribeToPush returns null (no VAPID key
+          // SubscribeToPush returns null (no VAPID key
           // / empty keys) WITHOUT throwing — the old code fell
           // through to clearPushHealFailure() and diagnostics went
           // green while push was still broken. A null return is a
@@ -369,7 +369,7 @@ function PushEffects() {
           });
           if (!registered && alive) {
             const json = sub.toJSON();
-            // Audit-4 L30: guard the re-save like subscribeToPush
+            // Guard the re-save like subscribeToPush
             // does — an empty p256dh/auth fails the server Zod
             // refinements, throws, and was recorded as a heal
             // failure on every 60s cycle. A keyless subscription
@@ -396,8 +396,8 @@ function PushEffects() {
         }
         if (alive) clearPushHealFailure();
       } catch (err) {
-        // M99: no longer swallowed — Profile diagnostics show it.
-        // Audit-2 M1: AUTH errors are not push failures — a session
+        // No longer swallowed, Profile diagnostics show it.
+        // AUTH errors are not push failures, a session
         // that expired mid-heal must not be recorded as "Push repair
         // failed" (the SIGNED_OUT handler clears the record instead).
         if (alive) {
@@ -434,7 +434,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
-  // Audit-2 H5: scope the React Query cache to one USER (see
+  // Scope the React Query cache to one USER (see
   // handleAuthEventForCache). clear() runs synchronously inside this
   // callback, before the next paint / redirect lands.
   const lastUserIdRef = useRef<string | null>(null);
@@ -442,7 +442,7 @@ function RootComponent() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // Audit-3 A2-N10: PASSWORD_RECOVERY also swaps the session (a
+      // PASSWORD_RECOVERY also swaps the session (a
       // recovery link for a different user) — it must clear the cache
       // like SIGNED_IN does (see handleAuthEventForCache).
       if (
@@ -452,7 +452,7 @@ function RootComponent() {
         event !== "PASSWORD_RECOVERY"
       )
         return;
-      // Audit-2 M1: a heal failure recorded while logged out is an
+      // A heal failure recorded while logged out is an
       // AUTH failure, not a push failure — clear it on sign-out so
       // the next login's Profile diagnostics don't show a stale
       // "Push repair failed" for a session that no longer exists.
@@ -468,13 +468,13 @@ function RootComponent() {
     if (!("serviceWorker" in navigator)) return;
     let cancelled = false;
     let updateCleanup: (() => void) | undefined;
-    // M75: update flow. The old code was fire-and-forget — an open tab
+    // Update flow. The old code was fire-and-forget, an open tab
     // could run a stale SW + stale app shell forever with no user-
     // visible update path. Now: check on mount + hourly + on tab
     // return, and when an UPDATE installs, prompt for a reload.
     // (No auto-reload: the user may have a half-typed message.)
     const promptReload = () => {
-      // Audit-2 M58: stable id — without it, every update fired a
+      // Stable id, without it, every update fired a
       // NEW infinite toast (they stacked; only the Reload button
       // dismisses them). Sonner replaces the toast with the same id.
       toast("A new version of VibeTalk is available.", {
@@ -488,7 +488,7 @@ function RootComponent() {
       });
     };
     void navigator.serviceWorker
-      // Audit-2 M58: updateViaCache "none" — the SW script (and its
+      // UpdateViaCache "none", the SW script (and its
       // imports) must bypass the HTTP cache on update checks, or a
       // cached sw.js can keep serving for hours despite the hourly
       // registration.update(). (public/_headers + vercel.json also
@@ -497,7 +497,7 @@ function RootComponent() {
       .register("/sw.js", { updateViaCache: "none" })
       .then((registration) => {
         if (cancelled) return;
-        // Audit-3 A3-03: a worker already WAITING when this tab
+        // A worker already WAITING when this tab
         // registers (installed by another tab moments earlier) never
         // fires onupdatefound here — prompt immediately instead of
         // waiting for the next update cycle.

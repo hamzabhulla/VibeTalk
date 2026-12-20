@@ -1,4 +1,4 @@
-// Audit-4 M31: move a DEVELOPMENT build out of the deployable path.
+// Move a DEVELOPMENT build out of the deployable path.
 //
 // `vite build --mode development` writes to the SAME `.output/` as
 // the production build, and `npx nitro deploy --prebuilt` reads
@@ -27,7 +27,7 @@ import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Audit-5 B4-LOW (mirror of audit-4 L81): resolve against THIS
+// Resolve against THIS
 // script's own location (scripts/ -> project root), NEVER
 // process.cwd() — a bare ".output" run from the wrong directory
 // would rename ANOTHER directory's output (or nothing). Fail-closed:

@@ -16,7 +16,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_app/people")({
   component: PeoplePage,
-  // Audit-4 L80: this route consumes no search keys.
+  // This route consumes no search keys.
   validateSearch: () => ({}),
   head: () => ({
     meta: [
@@ -30,12 +30,12 @@ export const Route = createFileRoute("/_app/people")({
 });
 
 function PeoplePage() {
-  // H44: the wrapper runs NO queries/subscriptions. The desktop-only
+  // The wrapper runs NO queries/subscriptions. The desktop-only
   // ["users"] query + "people-list" channel live in DesktopPeople, so
   // mobile doesn't open a second Supabase channel for the same table
   // (MobilePeople has its own "mobile-people-list" channel).
   const isDesktop = useIsDesktop();
-  // Audit-2 M17: breakpoint unknown (SSR / pre-hydration) — render a
+  // Breakpoint unknown (SSR / pre-hydration), render a
   // query-free placeholder, not a branch (the server renders the
   // same tree, so there is no hydration mismatch).
   if (isDesktop === null) {
@@ -60,7 +60,7 @@ function DesktopPeople() {
 
   // Desktop redesign (2026-10-20): search box from the approved
   // mockup, wired to listUsers' EXISTING server-side search param
-  // (audit-3 A4-N24) — no new backend. Debounced 250ms; the query
+  // no new backend. Debounced 250ms; the query
   // key carries the term, and the presence channel's ["users"]
   // prefix invalidation still matches (TanStack prefix semantics).
   const [searchInput, setSearchInput] = useState("");
@@ -70,7 +70,7 @@ function DesktopPeople() {
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  // Audit-2 M42: same as MobilePeople — a listUsers failure used to
+  // Same as MobilePeople, a listUsers failure used to
   // render as "No other users yet." Error state + retry, before empty.
   const {
     data: userList,
@@ -84,29 +84,29 @@ function DesktopPeople() {
         console.warn("[people] listUsers failed:", err);
         throw err;
       }),
-    // Audit-4 M19: presence goes stale while open without this.
+    // Presence goes stale while open without this.
     // The profiles subscription below can never deliver OTHER
     // users' presence: the heartbeat writes ONLY the `presence`
-    // table (never `profiles`, §M53), `presence` is deliberately
+    // table (never `profiles`), `presence` is deliberately
     // NEVER in the Realtime publication (broadcast storm), and
-    // post-C3 the profiles policy is own-row-only so the channel
+    // the profiles policy is own-row-only so the channel
     // fires only for the viewer's own row. Poll every 30s while
     // the view is open — inside the 120s staleness window, so the
     // dots stay fresh.
     refetchInterval: 30_000,
   });
 
-  // Audit-2 M55: track the people-list channel's liveness (room
+  // Track the people-list channel's liveness (room
   // view's rtLive pattern) — a failed subscribe used to fail silently.
   const [peopleLive, setPeopleLive] = useState(false);
   const peopleDisconnectedRef = useRef(false);
   useEffect(() => {
-    // Audit-6 B-D1: this channel watched public.profiles — dead
-    // since §C3 made profiles own-row-only (postgres_changes
+    // This channel watched public.profiles, dead
+    // since made profiles own-row-only (postgres_changes
     // honours RLS, so another user's row can never arrive). It now
-    // watches the presence table (LOW-13), whose read policy
+    // watches the presence table, whose read policy
     // delivers visible users' rows, so online state here is
-    // actually live. M35 throttle kept: presence ticks ~25s per
+    // actually live. Throttle kept: presence ticks ~25s per
     // online user; the 120s staleness window makes a 15s throttle
     // lossless for display.
     let alive = true;
@@ -119,7 +119,7 @@ function DesktopPeople() {
         lastProfilesInvalidate = now;
         qc.invalidateQueries({ queryKey: ["users"] });
       })
-      // Audit-2 M55: status callback (was a bare .subscribe()). On
+      // Status callback (was a bare .subscribe()). On
       // re-SUBSCRIBED after a disconnect, refresh — presence updates
       // were missed while the socket was down.
       .subscribe((status) => {
@@ -146,7 +146,7 @@ function DesktopPeople() {
     };
   }, [qc]);
 
-  // Audit-2 M46: per-user in-flight guard for getOrCreateDm (same as
+  // Per-user in-flight guard for getOrCreateDm (same as
   // MobilePeople — ref guards, state mirrors for the disabled UI).
   const pendingDmRef = useRef(new Set<string>());
   const [pendingDm, setPendingDm] = useState<ReadonlySet<string>>(new Set());
@@ -169,7 +169,7 @@ function DesktopPeople() {
     <div className="h-full w-full overflow-y-auto px-[38px] pb-[38px] pt-[30px]">
       <div className="flex items-center gap-2">
         <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">People</h1>
-        {/* Audit-2 M55: visible when the people realtime channel is down. */}
+        {/* Visible when the people realtime channel is down. */}
         {!peopleLive && (
           <span
             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400"
@@ -199,7 +199,7 @@ function DesktopPeople() {
         />
       </div>
 
-      {/* Audit-3 A3-10: list semantics for the rows. Mockup grid:
+      {/* List semantics for the rows. Mockup grid:
           auto-fill minmax(296px, 1fr), gap 16. */}
       <div
         className="mt-[22px] grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(296px,1fr))]"

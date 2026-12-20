@@ -11,7 +11,7 @@ export interface ChatMenuState {
   pinned: boolean;
   muted: boolean;
   canDeleteRoom: boolean;
-  // Audit-2 M47: the memberships query failed, so pinned/muted are
+  // The memberships query failed, so pinned/muted are
   // UNKNOWN (not false). The menu disables the Pin/Mute items and
   // offers a retry instead of showing "Pin chat" for an already
   // pinned chat. Mark-as-read / Delete stay enabled — they don't
@@ -31,19 +31,19 @@ export function ChatMenu({
   onMute,
   onMarkRead,
   onDelete,
-  // Audit-2 M45: set by the mobile shell only. The menu then portals
+  // Set by the mobile shell only. The menu then portals
   // to document.body: inside .vt-mobile, the dark-mode filter makes
   // `fixed` viewport-relative positioning wrong (the filter turns the
   // ancestor into the containing block) and overflow:hidden clips it
   // — at 481–767px the menu rendered shifted by (viewport−480)/2 and
   // could clip. Portaled, `fixed` is viewport-relative again and the
   // coordinates (clamped to window size) land where tapped. The
-  // portaled root gets `vt-chat-menu` so the M82-style dark rule in
+  // portaled root gets `vt-chat-menu` so the dark rule in
   // MOBILE_CSS converts it like the rest of the app. Desktop keeps
   // rendering inline (no filter ancestor there; its native dark
   // palette must not be inverted).
   inMobileShell,
-  // Audit-2 M47: retry for the pin/mute status (memberships query).
+  // Retry for the pin/mute status (memberships query).
   onRetryPinMute,
 }: {
   menu: ChatMenuState | null;
@@ -56,7 +56,7 @@ export function ChatMenu({
   onRetryPinMute?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  // Audit-3 A6-N16: set when the menu closes via a pointerdown
+  // Set when the menu closes via a pointerdown
   // outside it — focus already moved to where the user clicked, so
   // the close cleanup must NOT yank it back to the opener.
   const closedByOutsidePointerRef = useRef(false);
@@ -71,7 +71,7 @@ export function ChatMenu({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      // Audit-3 A6-N16: ArrowUp/Down move focus between items (only
+      // ArrowUp/Down move focus between items (only
       // while focus is inside the menu — otherwise arrows keep their
       // normal page behaviour). Enter activates natively (button).
       if (
@@ -101,7 +101,7 @@ export function ChatMenu({
     };
   }, [menu, onClose]);
 
-  // Audit-3 A6-N16: focus the first item on open; return focus to
+  // Focus the first item on open; return focus to
   // the opener on close (standard menu behaviour — item clicks,
   // Enter, and Escape all return). The outside-pointer case is the
   // exception: focus already moved to where the user clicked, so
@@ -123,7 +123,7 @@ export function ChatMenu({
     };
   }, [menu]);
 
-  // Audit-3 A6-N11: clamp against the menu's REAL height, not the
+  // Clamp against the menu's REAL height, not the
   // ~260px estimate — with the retry row the menu is ~300px and the
   // estimate clipped Delete/Leave below the fold on short
   // viewports. The first paint uses the estimate; this effect
@@ -142,7 +142,7 @@ export function ChatMenu({
 
   if (!menu) return null;
 
-  // Audit-4 L49: same floor-the-upper-bound fix as y below — on a
+  // Same floor-the-upper-bound fix as y below, on a
   // viewport narrower than the menu, innerWidth - 248 goes
   // negative and an un-floored min() pushed the menu off-screen
   // left (width 200 -> x = -48). At 8 the box starts at the left
@@ -239,7 +239,7 @@ export function ChatMenu({
       </button>
     </div>
   );
-  // Audit-2 M45: portal only for the mobile shell (see the prop).
+  // Portal only for the mobile shell (see the prop).
   // document is safe here: menu is non-null only after a pointer
   // event, i.e. client-side — same guarantee as the window access
   // above. Desktop renders inline, unchanged.

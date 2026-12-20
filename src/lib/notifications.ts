@@ -10,7 +10,7 @@ import { callPreviewText } from "@/lib/call-message";
 
 const STORAGE_KEY = "hcroom.notifications.enabled";
 
-// Audit-2 L70: the body shown when the recipient has notification
+// The body shown when the recipient has notification
 // previews off (lock-screen privacy). Shared by the push fan-out
 // (webpush-send.server.ts) and the in-app notifier — keep the single
 // literal here so both surfaces say the same thing.

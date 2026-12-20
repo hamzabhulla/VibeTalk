@@ -55,13 +55,13 @@ export type Database = {
           room_id: string;
           type: Database["public"]["Enums"]["message_type"];
           user_id: string;
-          // Audit-2 M2: the callId of a type:'call' entry (one entry
-          // per callId, partial unique index in §M2 SQL). NULL for
+          // The callId of a type:'call' entry (one entry
+          // per callId, partial unique index in SQL). NULL for
           // every other message type.
           call_id: string | null;
-          // Audit-3 A4-N4: client-side idempotency key for a send
+          // Client-side idempotency key for a send
           // (outbox entry id / fresh UUID per composer send). Unique
-          // index in §A4-N4 SQL. NULL for legacy rows and sends
+          // index in SQL. NULL for legacy rows and sends
           // without a key (no dedupe).
           client_id: string | null;
         };
@@ -80,7 +80,7 @@ export type Database = {
           type?: Database["public"]["Enums"]["message_type"];
           user_id: string;
           call_id?: string | null;
-          // Audit-3 A4-N4: client-side idempotency key (see Row).
+          // Client-side idempotency key (see Row).
           client_id?: string | null;
         };
         Update: {
@@ -98,7 +98,7 @@ export type Database = {
           type?: Database["public"]["Enums"]["message_type"];
           user_id?: string;
           call_id?: string | null;
-          // Audit-3 A4-N4: client-side idempotency key (see Row).
+          // Client-side idempotency key (see Row).
           client_id?: string | null;
         };
         Relationships: [
@@ -181,8 +181,8 @@ export type Database = {
         };
         Relationships: [];
       };
-      // Audit-2 C3: privacy-filtered view over profiles (SECURITY
-      // DEFINER). Hand-added (H23 pattern) — the generator predates it.
+      // Privacy-filtered view over profiles (SECURITY
+      // DEFINER). Hand-added, the generator predates it.
       // Read-only for the app: only Row is ever selected.
       profiles_public: {
         Row: {
@@ -321,8 +321,8 @@ export type Database = {
         };
         Relationships: [];
       };
-      // Audit-4 C1: server-side password-setup-pending state (see
-      // supabase/vibetalk-audit4-fixes.sql §C1). Service-role only.
+      // Server-side password-setup-pending state (see
+      // supabase/vibetalk-audit4-fixes.sql). Service-role only.
       password_setup_pending: {
         Row: {
           created_at: string;
@@ -409,7 +409,7 @@ export type Database = {
         };
         Relationships: [];
       };
-      // H23: added to match vibetalk-all-pending.sql §2 (calls) + §5
+      // Added to match vibetalk-all-pending.sql §2 (calls) + §5
       // (call_invites). The generated types predated these tables, so
       // every query on them type-checked as a SelectQueryError union.
       // type/direction/status are TEXT with CHECK constraints in SQL
@@ -462,7 +462,7 @@ export type Database = {
           type: string;
           status: string;
           created_at: string;
-          // Audit-2 C1: per-call HMAC secret (NULL on pre-§C1 rows).
+          // Per-call HMAC secret (NULL on older rows).
           secret: string | null;
         };
         Insert: {
@@ -487,7 +487,7 @@ export type Database = {
         };
         Relationships: [];
       };
-      // Audit-2 M53: live presence (heartbeat writes here, never
+      // Live presence (heartbeat writes here, never
       // `profiles`, so it no longer broadcasts on Realtime).
       // Hand-added (this file is otherwise generated).
       presence: {
@@ -513,7 +513,7 @@ export type Database = {
           },
         ];
       };
-      // Audit-2 H4: per-IP rate-limit buckets (audit2-fixes §H4).
+      // Per-IP rate-limit buckets.
       // Hand-added (this file is otherwise generated).
       rate_limits: {
         Row: {
@@ -554,12 +554,12 @@ export type Database = {
         }[];
       };
       get_or_create_dm: { Args: { _other: string }; Returns: string };
-      // Audit-2 H4: atomic per-IP rate-limit check (audit2-fixes §H4).
+      // Atomic per-IP rate-limit check.
       check_rate_limit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
         Returns: boolean;
       };
-      // M105: create_room_with_creator RPC (audit-fixes §M105).
+      // Create_room_with_creator RPC.
       create_room_with_creator: {
         Args: {
           _name: string;
@@ -573,15 +573,15 @@ export type Database = {
         Args: { _room_id: string; _user_id: string };
         Returns: boolean;
       };
-      // Audit-5 B3-MEDIUM: orphan-attachment finder (audit4-fixes §A5-M4).
+      // Orphan-attachment finder.
       find_orphan_attachments: {
         Args: { _limit: number };
         Returns: string[];
       };
       touch_presence: { Args: never; Returns: undefined };
-      // Audit-3 A4-N25: atomic public-room join (audit3-fixes §A4-N25).
+      // Atomic public-room join.
       join_public_room: { Args: { _room_id: string }; Returns: undefined };
-      // Audit-3 A4-N30: atomic leave — returns whether the room was deleted (audit3-fixes §A4-N30).
+      // Atomic leave, returns whether the room was deleted.
       leave_room_atomic: { Args: { _room_id: string }; Returns: boolean };
       get_unread_counts: {
         Args: Record<string, never>;
@@ -711,7 +711,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      // Audit-4 L66: "call" was missing here while the Enums
+      // "call" was missing here while the Enums
       // type above includes it — Constants must mirror Enums.
       message_type: ["text", "image", "video", "audio", "voice", "file", "system", "call"],
     },

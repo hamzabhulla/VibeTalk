@@ -1,5 +1,5 @@
 /**
- * Audit-2 M74: Supabase config-drift detection (pure helpers, no
+ * Supabase config-drift detection (pure helpers, no
  * server imports — shared by the server fn and the client).
  *
  * The server reads SUPABASE_URL at request time; the client bakes

@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/")({
   component: Landing,
-  // Audit-4 L80: validate the search keys this route reads
+  // Validate the search keys this route reads
   // (?call=accept|decline&callId=… — stale-call forwarding).
   // All-optional return type: the keys are genuinely absent from
   // the URL when unused, and a required-key return type would
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/")({
           "VibeTalk — fast, private, real-time chat for friends, teams and communities. Free on web and Android.",
       },
       { property: "og:type", content: "website" },
-      // Audit-2 L11: og:url + canonical both point at the Cloudflare host
+      // Og:url + canonical both point at the Cloudflare host
       // (the preferred host across the two deployments) so search engines
       // don't split the landing across duplicate URLs.
       { property: "og:url", content: "https://hc.hcroom.workers.dev/" },
@@ -83,13 +83,13 @@ const LANDING_CSS = `.landing{
         --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
       }
       .landing, .landing *{box-sizing:border-box}
-      /* Audit-3 A1-F7: the auth CTAs are rewritten by the L7 effect after
+      /* The auth CTAs are rewritten by the effect after
          auth resolves; until then they show the wrong (logged-out) labels
          to logged-in users. Keep them invisible until the effect runs
          (body[data-l7-ready]) so there is no flicker of the wrong CTA. */
       .landing .nav-signin,.landing .menu-signin,.landing .hero-ctas a[href='/login'],.landing .nav-actions a[href='/register'],.landing .mobile-menu-actions a[href='/register']{visibility:hidden}
       body[data-l7-ready] .landing .nav-signin,body[data-l7-ready] .landing .menu-signin,body[data-l7-ready] .landing .hero-ctas a[href='/login'],body[data-l7-ready] .landing .nav-actions a[href='/register'],body[data-l7-ready] .landing .mobile-menu-actions a[href='/register']{visibility:visible}
-      /* Audit-2 L10: scroll-behavior only works on the element that
+      /* Scroll-behavior only works on the element that
          scrolls — the document, not .landing (height:auto, no overflow).
          html:has(.landing) puts it on the real scroller, scoped to
          landing pages. */
@@ -108,7 +108,7 @@ const LANDING_CSS = `.landing{
       .landing p{margin:0}
       .landing a{color:inherit}
       .landing a:focus-visible, .landing button:focus-visible{outline:2px solid var(--green-600);outline-offset:2px;border-radius:6px}
-      /* Audit-2 L3: skip link — sr-only until focused, then a visible
+      /* Skip link, sr-only until focused, then a visible
          pill above the sticky header (z-50). Fixed so it appears at
          the viewport top even when the user Tabs mid-scroll. */
       .landing .skip-link{position:fixed;left:16px;top:16px;z-index:100;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap}
@@ -171,7 +171,7 @@ const LANDING_CSS = `.landing{
         .landing .nav-actions{display:none}
         .landing .hamburger{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;
           width:44px;height:44px;flex:none;background:transparent;border:0;cursor:pointer;padding:0}
-        /* Audit-2 L5: no-JS fallback — the <noscript> block below the header
+        /* No-JS fallback, the <noscript> block below the header
            is the nav when JS is off (desktop nav is display:none here). */
         .landing .noscript-nav{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:center;padding:12px 16px;background:var(--bg-alt);border-bottom:1px solid var(--border)}
         .landing .noscript-nav a:not(.btn){font-size:14px;font-weight:600;color:var(--text);text-decoration:none;display:inline-block;padding:4px 0;min-height:24px}
@@ -225,7 +225,7 @@ const LANDING_CSS = `.landing{
       .landing .typing span:nth-child(3){animation-delay:.3s}
       @keyframes vt-landing-blink{0%,60%,100%{opacity:.3}30%{opacity:1}}
       .landing .chat-input{display:flex;align-items:center;gap:8px;padding:10px 12px 16px;border-top:1px solid var(--border)}
-      .landing .chat-input .field{flex:1;background:var(--bubble-in);border-radius:999px;padding:9px 14px;font-size:13px;color:var(--body)} /* M5: --muted on --bubble-in = 4.39:1 (AA fail), --body passes */
+      .landing .chat-input .field{flex:1;background:var(--bubble-in);border-radius:999px;padding:9px 14px;font-size:13px;color:var(--body)} /* --muted on --bubble-in = 4.39:1 (AA fail), --body passes */
       .landing .send-btn{width:38px;height:38px;border-radius:50%;background:var(--green-700);color:#fff;display:grid;place-items:center;flex:none;border:0}
       .landing .float-card{position:absolute;left:2%;bottom:16%;max-width:calc(100vw - 32px);background:var(--bg);border:1px solid var(--border);border-radius:14px;
         box-shadow:0 12px 32px rgba(17,24,39,.10);padding:12px 16px;display:flex;align-items:center;gap:10px;animation:vt-landing-floaty 5s ease-in-out infinite}
@@ -297,7 +297,7 @@ const LANDING_CSS = `.landing{
       .landing .room .r-name-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .landing .room .r-name time,.landing .room .r-name .r-time{flex:none;white-space:nowrap;font-size:12px;font-weight:400;color:var(--muted)}
       .landing .room .r-last{font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .landing .badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--green-700);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;flex:none} /* M5: white on green-600 = 3.30:1 (AA fail), green-700 = 5.02:1 */
+      .landing .badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--green-700);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;flex:none} /* White on green-600 = 3.30:1 (AA fail), green-700 = 5.02:1 */
       .landing .room .pin{color:var(--muted);flex:none}
       .landing .voice-note{display:flex;align-items:center;gap:10px}
       .landing .voice-note .play{width:30px;height:30px;border-radius:50%;background:var(--green-700);color:#fff;display:grid;place-items:center;flex:none}
@@ -377,9 +377,10 @@ const LANDING_CSS = `.landing{
         .landing, .landing *, .landing *::before, .landing *::after{animation:none !important;transition:none !important}
         html:has(.landing){scroll-behavior:auto}
       }
-      /* M66: the old sonner fix (section[aria-label^="Notifications"] with
-         position:fixed + transform) is REMOVED — M65 scoped the
-         "section{padding:96px 0}" leak it was patching, so the rule is
+      /* The old sonner fix (section[aria-label^="Notifications"] with
+         position:fixed + transform) is REMOVED: the
+         "section{padding:96px 0}" leak it was patching is scoped at
+         the source now, so the rule is
          dead (the Toaster lives in __root, outside .landing). Keeping it
          would only risk its "transform" re-parenting sonner's fixed
          toasts to the section box. */`;
@@ -413,7 +414,7 @@ const LANDING_HTML = `<a class="skip-link" href="#top">Skip to content</a>
       </div>
     </header>
 
-    <!-- Audit-2 L5: no-JS fallback. With JS on this block never renders
+    <!-- No-JS fallback. With JS on this block never renders
          (noscript contents stay raw text) and the hamburger menu owns
          mobile nav. With JS off the hamburger is dead, so this static
          nav is the only path to Sign in / Sign up at <=860px. -->
@@ -458,7 +459,7 @@ const LANDING_HTML = `<a class="skip-link" href="#top">Skip to content</a>
           <div>
             <span class="live-pill"><span class="dot" aria-hidden="true"></span> Live — real-time chat, right now</span>
             <h1>Chat at the <span class="hl">speed</span> of thought.</h1>
-            <!-- Audit-3 A1-F1: was "share the link" — no room join-link
+            <!-- Was "share the link", no room join-link
                  mechanism exists (a shared /rooms/<id> URL is a dead end
                  for non-members), so the copy now describes the real
                  mechanism: the room creator adds members from the menu. -->
@@ -638,7 +639,7 @@ const LANDING_HTML = `<a class="skip-link" href="#top">Skip to content</a>
           <div class="sec-head">
             <p class="eyebrow">How it works</p>
             <h2>Talking in under two minutes.</h2>
-            <!-- Audit-3 A1-F1: "invite your people" read as link-invites; the real mechanism is adding members from the room menu. -->
+            <!-- "invite your people" read as link-invites; the real mechanism is adding members from the room menu. -->
             <p class="sub">No complicated setup. Create an account, open a room, add your people from the room menu.</p>
           </div>
           <div class="steps">
@@ -741,7 +742,7 @@ function Landing() {
     // shared links): the landing page has no CallProvider and cannot
     // handle call actions. Forward them into the app, where CallProvider
     // consumes them. The new SW opens /rooms?call=... directly, so this
-    // only fires for legacy URLs. (audit C3)
+    // only fires for legacy URLs.
     const search = new URLSearchParams(window.location.search);
     const callParam = search.get("call");
     if (callParam === "accept" || callParam === "decline") {
@@ -749,7 +750,7 @@ function Landing() {
         window.location.replace(`/rooms${window.location.search}`);
         return;
       }
-      // Audit-2 L6: accept/decline WITHOUT a callId is a stale URL — strip
+      // Accept/decline WITHOUT a callId is a stale URL, strip
       // the dead params in place instead of forwarding them to /rooms,
       // where the consumer would ignore them and never clean them.
       try {
@@ -764,14 +765,14 @@ function Landing() {
       }
     }
 
-    // Audit-2 M18: the landing is a fixed LIGHT design, rendered via
+    // The landing is a fixed LIGHT design, rendered via
     // its own scoped .landing CSS (background + color-scheme there).
     // The old code mutated <html> (.dark removal, colorScheme,
     // body background) in a post-paint effect and restored it on
     // cleanup — a second flash, and store/DOM disagreement (a
     // cross-tab toggle re-added .dark on top of the light landing).
     // <html> is never touched here now; the theme store owns it.
-    // L2: save the previous body overflow the same way — openMenu used
+    // Save the previous body overflow the same way, openMenu used
     // to overwrite it and closeMenu/cleanup unconditionally cleared it
     // to "", which would silently kill any other scroll lock active on
     // this page (a future modal/toast/call overlay).
@@ -831,7 +832,7 @@ function Landing() {
     const hamburger = document.getElementById("hamburger");
     const mobileMenu = document.getElementById("mobileMenu");
     const menuClose = document.getElementById("menuClose");
-    // M68: focus trap + inert background + focus return. Without these,
+    // Focus trap + inert background + focus return. Without these,
     // keyboard/screen-reader users could Tab straight through the
     // opaque overlay into the page behind it, and closing left focus
     // on a now-hidden element (falling back to <body>).
@@ -862,7 +863,7 @@ function Landing() {
       menuOpen = true;
       mobileMenu?.classList.add("open");
       hamburger?.setAttribute("aria-expanded", "true");
-      // L3: the label must follow the state — a screen-reader user on
+      // The label must follow the state, a screen-reader user on
       // an already-open menu used to hear "Open menu" (wrong affordance).
       hamburger?.setAttribute("aria-label", "Close menu");
       mobileMenu?.setAttribute("aria-hidden", "false");
@@ -878,7 +879,7 @@ function Landing() {
       hamburger?.setAttribute("aria-expanded", "false");
       hamburger?.setAttribute("aria-label", "Open menu");
       mobileMenu?.setAttribute("aria-hidden", "true");
-      // L2: restore the saved overflow instead of clearing to "".
+      // Restore the saved overflow instead of clearing to "".
       document.body.style.overflow = prevBodyOverflow;
       setBackgroundInert(false);
       // Dismissals (Escape / close button) return focus to the
@@ -913,7 +914,7 @@ function Landing() {
     };
     const onHamburgerClick = () => openMenu();
     const onMenuCloseClick = () => closeMenu(true);
-    // M6: same-page anchor links used to leave focus on the menu link,
+    // Same-page anchor links used to leave focus on the menu link,
     // which is visibility:hidden + aria-hidden after closeMenu — a
     // focused-element-must-not-be-hidden violation, and the anchor jump
     // scrolls but never moves focus. Move focus to the target section
@@ -932,7 +933,7 @@ function Landing() {
     menuClose?.addEventListener("click", onMenuCloseClick);
     mobileMenu?.querySelectorAll("a").forEach((a) => a.addEventListener("click", onMenuLinkClick));
     document.addEventListener("keydown", onMenuKey);
-    // L1: resizing to desktop (≥861px) hides the menu + hamburger via
+    // Resizing to desktop (≥861px) hides the menu + hamburger via
     // CSS, but the scroll lock + inert background only clear in
     // closeMenu — without this, a widened window stays scroll-locked
     // with no visible way to close. closeMenu(false): no focus return
@@ -951,13 +952,13 @@ function Landing() {
       mobileMenu?.querySelectorAll("a").forEach((a) => a.removeEventListener("click", onMenuLinkClick));
       document.removeEventListener("keydown", onMenuKey);
       desktopMq.removeEventListener("change", onDesktopWidth);
-      // L2: restore the saved overflow (same as closeMenu).
+      // Restore the saved overflow (same as closeMenu).
       document.body.style.overflow = prevBodyOverflow;
     };
 
   }, []);
 
-  // Audit-3 A1-F10: the footer year is rendered from the clock, not a
+  // The footer year is rendered from the clock, not a
   // hardcoded literal (the static "2026" in LANDING_HTML is only the
   // no-JS fallback).
   useEffect(() => {
@@ -966,7 +967,7 @@ function Landing() {
     });
   }, []);
 
-  // Audit-2 L7: a logged-in visitor used to see Sign in / Sign up and
+  // A logged-in visitor used to see Sign in / Sign up and
   // took an extra hop (/login bounces back to /rooms). The CTAs live
   // in the static LANDING_HTML string, so they are rewritten in place
   // by this effect (same DOM-effect pattern as the rest of this file).
@@ -974,7 +975,7 @@ function Landing() {
   // another tab) restores them instead of leaving stale "Open app".
   useEffect(() => {
     if (loading) return;
-    // Audit-3 A1-F7: auth has resolved — reveal the CTAs (CSS keeps
+    // Auth has resolved, reveal the CTAs (CSS keeps
     // them visibility:hidden until this flag is set).
     document.body.dataset.l7Ready = "1";
     const q = <T extends Element>(sel: string) =>
@@ -1028,7 +1029,7 @@ function Landing() {
         delete h.dataset.l7OrigDisplay;
       });
     }
-    // Audit-4 L54: the gate MUST be cleared on unmount. l7Ready
+    // The gate MUST be cleared on unmount. L7Ready
     // lives on <body>, outside React's tree, so it survived client
     // navigation — an SPA revisit re-rendered the logged-out CTA
     // text with the flag already present, flashing the wrong
@@ -1042,7 +1043,7 @@ function Landing() {
     };
   }, [session, loading]);
 
-  // Audit-2 L12: the APK is Android-only. On non-Android a click used to
+  // The APK is Android-only. On non-Android a click used to
   // silently download an 11.5MB file the device can't run. Intercept it:
   // confirm() offers "download anyway" (e.g. to send it to a phone) or
   // the web app instead. Android UA skips the gate entirely. (The
@@ -1059,7 +1060,7 @@ function Landing() {
         window.location.href = "/login";
       }
     };
-    // Audit-3 A1-F6: middle-click fires `auxclick`, not `click` — the
+    // Middle-click fires `auxclick`, not `click`, the
     // same gate must run there or the warning is bypassed. Context-menu
     // "open in new tab" cannot be intercepted (accepted limitation).
     const onApkAuxClick = (e: MouseEvent) => {
@@ -1083,7 +1084,7 @@ function Landing() {
   return (
     <>
       <style>{LANDING_CSS}</style>
-      {/* M65: the landing styles are scoped under .landing (see
+      {/* The landing styles are scoped under .landing (see
           LANDING_CSS) so they can't leak onto app-wide elements. */}
       <div className="landing" dangerouslySetInnerHTML={{ __html: LANDING_HTML }} />
     </>

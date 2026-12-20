@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * M80: object-URL lifecycle for image previews. `URL.createObjectURL`
+ * Object-URL lifecycle for image previews. `URL.createObjectURL`
  * leaks the blob until revoked — every re-pick and every unmount used
  * to leak one. This hook revokes the previous URL on replace and
  * whatever remains on unmount. Callers keep their own state for

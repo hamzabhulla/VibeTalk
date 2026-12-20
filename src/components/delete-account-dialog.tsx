@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 
 type Step = "confirm" | "code" | "verified";
 
-// Audit-2 L18: the server accepts an OTP entry < 600s old (ITS clock).
+// The server accepts an OTP entry < 600s old (ITS clock).
 // The client counts down a 570s window instead — the 30s grace covers
 // client/server clock skew (a client running behind must never present
 // a verification the server already considers stale) plus the delete
@@ -47,16 +47,16 @@ export function DeleteAccountDialog({
   const [step, setStep] = useState<Step>("confirm");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  // Audit-6 A6-INFO-6: synchronous re-entry guard for verifyCode.
+  // Synchronous re-entry guard for verifyCode.
   const verifyingRef = useRef(false);
   const deletingRef = useRef(false);
-  // M58: the server requires an OTP entry < 600s old in the JWT.
+  // The server requires an OTP entry < 600s old in the JWT.
   // Track when verification succeeded so the "verified" step can
   // show a countdown and auto-reset on expiry (instead of sitting
   // indefinitely and then failing with "Please verify first").
   const [verifiedAt, setVerifiedAt] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(VERIFIED_WINDOW_S);
-  // M62: resend cooldown (60s) — the resend button used to be
+  // Resend cooldown (60s), the resend button used to be
   // spammable until Supabase throttled it with a cryptic error.
   const resendCooldown = useResendCooldown(60);
 
@@ -68,7 +68,7 @@ export function DeleteAccountDialog({
     setSecondsLeft(VERIFIED_WINDOW_S);
   };
 
-  // M58: 10-minute verification window — countdown + auto-reset to
+  // 10-minute verification window, countdown + auto-reset to
   // the code step on expiry (user re-verifies without close/reopen).
   useEffect(() => {
     if (step !== "verified" || !verifiedAt) return;
@@ -92,11 +92,10 @@ export function DeleteAccountDialog({
     onOpenChange(next);
   };
 
-  // Audit-2 L19: the 60s cooldown is UX only (stops accidental
+  // The 60s cooldown is UX only (stops accidental
   // double-sends). An attacker with a stolen session can call
   // supabase.auth.reauthenticate() directly — the app cannot throttle
-  // that; GoTrue's server-side OTP throttle is the real control (see
-  // AGENTS.md "Threat model").
+  // that; GoTrue's server-side OTP throttle is the real control.
   const sendCode = async () => {
     if (!resendCooldown.tryReserve()) return;
     setBusy(true);
@@ -126,7 +125,7 @@ export function DeleteAccountDialog({
       toast.error("No email on this account.");
       return;
     }
-    // Audit-6 A6-INFO-6: handler-level re-entry guard — the busy
+    // Handler-level re-entry guard, the busy
     // STATE does not paint within a tick, so a double-Enter fired
     // two verifyOtp calls (success + error toasts racing). The ref
     // is set synchronously, like the INFO-7 cooldown gates.
@@ -155,8 +154,8 @@ export function DeleteAccountDialog({
   };
 
   const deleteNow = async () => {
-    // Audit-7 A2: deleteNow lacked the re-entry ref guard its
-    // sibling verifyCode got in Audit-6 (A6-INFO-6) — a double-fire
+    // DeleteNow lacked the re-entry ref guard its
+    // sibling verifyCode got, a double-fire
     // before the busy state painted ran runDelete twice; the server
     // fails the second call closed, so a success toast and an error
     // toast raced. Same synchronous ref pattern.
@@ -177,7 +176,7 @@ export function DeleteAccountDialog({
       await onDeleted();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not delete the account.";
-      // Audit-2 L18: the server rejected a stale verification (e.g. the
+      // The server rejected a stale verification (e.g. The
       // client's clock ran behind the server's) — leaving the dialog on
       // "verified" strands the user on a Delete button that keeps
       // failing. Send them back to the code step to re-verify. Any

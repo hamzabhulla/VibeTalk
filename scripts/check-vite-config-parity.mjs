@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Audit-2 M75 parity guard: resolve BOTH Vite configs (Cloudflare +
+ * Parity guard: resolve BOTH Vite configs (Cloudflare +
  * Vercel) and fail if they diverge. Both configs are thin wrappers
  * over the SAME Lovable preset and must differ ONLY in the Nitro
  * preset (Cloudflare default vs "vercel").
  *
- * Audit-3 A3-N8: plugin NAMES alone cannot catch option drift
+ * Plugin NAMES alone cannot catch option drift
  * (different tanstackStart options, different define values), so
  * the guard also compares the resolved `define` map, the app `@`
  * alias, and the tanstackStart option blocks in source. The full
@@ -16,10 +16,10 @@
  * tanstackStart options are compared in SOURCE because the resolved
  * plugin objects carry no options (closure-captured).
  *
- * Audit-3 A3-N4: wired into `build` and `build:vercel` (it never ran
+ * Wired into `build` and `build:vercel` (it never ran
  * in any build before — even a name-level divergence shipped silently).
  *
- * Audit-4 M33: the A3-N8 source checks were still holey —
+ * The source checks were still holey,
  *   - only the tanstackStart block was compared, so `vite: {
  *     build: { sourcemap: true, minify: false } }`, a non-`@`
  *     alias, `react:` options, or any other defineConfig key on
@@ -43,7 +43,7 @@
  * diffs are preset/target-explained (workerd vs node conditions,
  * Nitro runtime entry + output paths, preset-injected aliases).
  *
- * Audit-4 L79: the resolved comparisons also run in development
+ * The resolved comparisons also run in development
  * mode (`resolveConfig(..., "build", "development")`, matching
  * `build:dev`) — production-only resolution never compared
  * dev-mode define drift. The sandbox-retarget trap (preset
@@ -58,7 +58,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveConfig } from "vite";
 
-// Audit-7 F1: the config paths were cwd-relative (the last of the
+// The config paths were cwd-relative (the last of the
 // six build scripts still doing that) — run standalone from any
 // other directory, the script died with a raw ENOENT instead of
 // checking anything. Resolve from THIS script's location, like
@@ -83,7 +83,7 @@ const fail = (msg) => {
 // placeholder carries the FULL literal text (base64url: no braces,
 // commas, colons or quotes inside) so value drift like
 // `entry: "server"` -> `entry: "other"` is still visible to the
-// comparisons below. (Audit-4 M33: the first version of this guard
+// comparisons below. (the first version of this guard
 // stripped strings to `""`, which made ALL string-value drift
 // invisible.) Template literals are one token each, so `${...}`
 // code differences are captured too. ---
@@ -252,7 +252,7 @@ const vercelSrc = strip(vercelRaw);
 
 // Both files must go through the preset (no hand-rolled plugin lists).
 // Raw check pins the exact module path; stripped check proves the
-// import is real code, not a comment/string (M32 pattern).
+// import is real code, not a comment/string.
 for (const [f, raw, src] of [
   [CF, cfRaw, cfSrc],
   [VERCEL, vercelRaw, vercelSrc],
@@ -265,7 +265,7 @@ for (const [f, raw, src] of [
   }
 }
 
-// --- Audit-4 M33: full defineConfig-argument comparison ---
+// --- Full defineConfig-argument comparison ---
 const cfEntries = topLevelEntries(defineConfigArg(cfSrc, CF), CF);
 const vcEntries = topLevelEntries(defineConfigArg(vercelSrc, VERCEL), VERCEL);
 for (const key of new Set([...cfEntries.keys(), ...vcEntries.keys()])) {
@@ -317,7 +317,7 @@ if (onlyCf.length > 0 || onlyVc.length > 0) {
   );
 }
 
-// Audit-3 A3-N8: the resolved `define` map must be identical — a
+// The resolved `define` map must be identical, a
 // different VITE_* injection or TSS_* flag between hosts is silent
 // behavior drift (both configs resolve in the same env here).
 if (sortedJson(cf.define) !== sortedJson(vc.define)) {
@@ -329,7 +329,7 @@ if (sortedJson(cf.define) !== sortedJson(vc.define)) {
   fail(`resolved define maps diverged on: ${JSON.stringify(diffKeys)}`);
 }
 
-// Audit-3 A3-N8: the app `@` path alias must be identical. (The full
+// The app `@` path alias must be identical. (The full
 // alias map is preset-injected per Nitro target — see header — and
 // is deliberately NOT compared.)
 /**
@@ -341,7 +341,7 @@ if (JSON.stringify(atAlias(cf)) !== JSON.stringify(atAlias(vc))) {
   fail(`@ alias diverged: ${JSON.stringify(atAlias(cf))} vs ${JSON.stringify(atAlias(vc))}`);
 }
 
-// Audit-4 M33: resolved backstops for fields with zero legitimate
+// Resolved backstops for fields with zero legitimate
 // target difference — an app-level `vite:` drift that somehow
 // survived the source comparison surfaces here.
 for (const field of /** @type {Array<"build" | "base" | "css" | "esbuild" | "server" | "preview">} */ ([
@@ -357,7 +357,7 @@ for (const field of /** @type {Array<"build" | "base" | "css" | "esbuild" | "ser
   }
 }
 
-// Audit-4 L79: the guard used to resolve production mode ONLY, so
+// The guard used to resolve production mode ONLY, so
 // dev-mode (`build:dev`) define drift was never compared. The
 // preset injects mode-dependent defines (e.g. the dev NODE_ENV
 // define), and a VITE_* / TSS_* value drifting in development mode

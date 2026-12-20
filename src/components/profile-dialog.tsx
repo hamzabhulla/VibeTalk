@@ -44,7 +44,7 @@ import {
   checkPushEndpoint,
 } from "@/lib/push.functions";
 
-// Audit-4 M23: the last-synced server values, for the dirty-check
+// The last-synced server values, for the dirty-check
 // and the save diff. Bio/status are stored raw (the server trims
 // on save, so the stored values are already trimmed).
 type ProfileSnapshot = {
@@ -115,12 +115,12 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
   });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  // M80: object-URL lifecycle (revoke on replace + close + unmount).
+  // Object-URL lifecycle (revoke on replace + close + unmount).
   const avatarPreviewUrl = useObjectUrl();
   const [saving, setSaving] = useState(false);
-  // Audit-3 A4-N15: double-submit ref guard for onSave.
+  // Double-submit ref guard for onSave.
   const savingRef = useRef(false);
-  // Audit-4 M23: dirty flag + last-synced server snapshot. The
+  // Dirty flag + last-synced server snapshot. The
   // [data] sync used to overwrite in-progress edits on every
   // refetch (window-focus refetch has no staleTime), and save sent
   // the FULL object — a stale-cache save reverted a privacy change
@@ -139,7 +139,7 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    // Audit-4 M23: dirty-check — skip the sync while the user has
+    // Dirty-check, skip the sync while the user has
     // unsaved edits. A window-focus refetch used to overwrite
     // in-progress edits unconditionally.
     if (data?.profile && !dirtyRef.current) {
@@ -159,7 +159,7 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
       setAvatarFile(null);
       avatarPreviewUrl.clear();
       setAvatarPreview(null);
-      // M80: discard unsaved edits on close — reopening used to show
+      // Discard unsaved edits on close, reopening used to show
       // the stale edited values (the [data] sync only fires when
       // data changes, not on reopen).
       if (data?.profile) {
@@ -172,7 +172,7 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
         setPrivacy(h.privacy);
         snapshotRef.current = snap;
       }
-      // Audit-4 M23: edits are discarded, so the form is clean again.
+      // Edits are discarded, so the form is clean again.
       dirtyRef.current = false;
     }
   }, [open, data]);
@@ -182,7 +182,7 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
     queryKey: ["avatar", userId],
     queryFn: () => sign({ data: { userId: userId! } }),
     enabled: open && !!userId && !avatarFile,
-    // Audit-4 L46: same 5-min staleTime as SmartAvatar (same
+    // Same 5-min staleTime as SmartAvatar (same
     // cache entry) — half the 10-min signed-URL TTL, so a cached
     // URL always has >= 5 min of validity left at cache expiry.
     staleTime: 5 * 60 * 1000,
@@ -196,7 +196,7 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
       toast.error("Please choose an image file.");
       return;
     }
-    // Audit-3 A4-N16: reject oversized picks at pick time (same 5 MB
+    // Reject oversized picks at pick time (same 5 MB
     // the server enforces at Save) instead of failing after preview.
     if (f.size > 5 * 1024 * 1024) {
       toast.error("Avatar must be under 5 MB.");
@@ -214,10 +214,10 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
       toast.error("Display name is required.");
       return;
     }
-    // Audit-3 A4-N15: ref guard (same pattern as onSend/onFiles) — a
+    // Ref guard (same pattern as onSend/onFiles), a
     // rapid double-Save used to upload two avatars, orphaning the first.
     if (savingRef.current) return;
-    // Audit-4 M23: send ONLY changed fields. The old code sent the
+    // Send ONLY changed fields. The old code sent the
     // full object from possibly-stale cache — a save here reverted
     // a privacy change made in another tab. Untouched fields stay
     // undefined (updateProfile leaves them alone). Nothing changed
@@ -252,7 +252,7 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
     }
     savingRef.current = true;
     setSaving(true);
-    // M80: hoisted so the catch can clean up the uploaded avatar.
+    // Hoisted so the catch can clean up the uploaded avatar.
     let avatarPath: string | undefined;
     try {
       if (avatarFile) {
@@ -261,7 +261,7 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
       const res = await update({
         data: {
           ...diff,
-          // H41: null = clear the field (partial semantics: undefined
+          // Null = clear the field (partial semantics: undefined
           // would leave the old value in place, so a cleared bio/status
           // must be sent as null, not undefined).
           ...(avatarPath ? { avatarPath } : {}),
@@ -274,11 +274,11 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
       qc.invalidateQueries({ queryKey: ["users"] });
       setOpen(false);
     } catch (err) {
-      // M80: the avatar upload already landed — delete the orphan so
+      // The avatar upload already landed, delete the orphan so
       // a failed save doesn't leave a stray file in storage.
       if (avatarPath) {
         try {
-          // Audit-3 A8-N17: storage deletes go through the server
+          // Storage deletes go through the server
           // fn (client DELETE policy dropped).
           await deleteOwnFile({ data: { path: avatarPath } });
         } catch {
@@ -293,7 +293,7 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
   };
 
   const previewSrc = avatarPreview ?? avatarSigned?.url ?? null;
-  // Audit-7 D2: the shared letters-only initialsOf — this inline
+  // The shared letters-only initialsOf, this inline
   // copy took every word's first CHARACTER, so "HAMZA (Admin)"
   // rendered as "H(".
   const initials = initialsOf(displayName || data?.profile?.display_name || "U");
@@ -309,11 +309,11 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
       return;
     }
     if (notifOn) {
-      // M31: don't claim OFF until the server row is verified gone —
+      // Don't claim OFF until the server row is verified gone,
       // a failed delete leaves the row, and the server keeps pushing
       // to a browser whose user turned notifications OFF.
       try {
-        // Audit-4 L22: only attempt the push removal when push is
+        // Only attempt the push removal when push is
         // supported — a browser that never supported push has no
         // row to remove (unsubscribeFromPush throws when
         // unsupported); the OFF claim below is then local-only.
@@ -354,14 +354,14 @@ export function ProfileDialog({ children }: { children: ReactNode }) {
         if (keys) {
           toast.success("Notifications enabled — you'll be pinged even with the app closed.");
         } else {
-          // M30: mirror the desktop profile toggle — a falsy keys
+          // Mirror the desktop profile toggle, a falsy keys
           // result means push was NOT set up, so don't claim success.
           toast.warning(
             "Notifications on, but background push could not be set up on this device.",
           );
         }
       } catch (err) {
-        // M30: mirror the desktop profile toggle — the old catch
+        // Mirror the desktop profile toggle, the old catch
         // showed the SAME success toast as the happy path, swallowing
         // the failure. Surface the real reason instead.
         toast.error(

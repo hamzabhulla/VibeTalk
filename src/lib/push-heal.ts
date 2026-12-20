@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * M99: push self-heal failure state, shared between __root (the writer)
+ * Push self-heal failure state, shared between __root (the writer)
  * and the Profile diagnostics (the readers). A module-level store in
  * the useTheme pattern — the failure must survive navigation (a toast
  * would vanish) and clear only on a successful heal, a manual
- * notifications toggle, or SIGNED_OUT (audit-2 M1: a failure recorded
+ * notifications toggle, or SIGNED_OUT (a failure recorded
  * while logged out is an auth failure, not a push failure, and must
  * not haunt the next login).
- * Audit-2 L75: the stored message is USER-SAFE text, mapped from the
+ * The stored message is USER-SAFE text, mapped from the
  * raw error by recordPushHealFailure — the old version stored the raw
  * server/SDK message verbatim (unfriendly, potentially leaking
  * internals) in diagnostics. The raw text is console.warned, never
@@ -42,7 +42,7 @@ export function recordPushHealFailure(raw: string): void {
     lower.includes("network") ||
     lower.includes("fetch") ||
     lower.includes("timeout") ||
-    // Audit-7 E2: "timed out" (two words) does not contain the
+    // "timed out" (two words) does not contain the
     // substring "timeout" — a heal failure worded that way fell to
     // the generic toggle-off-and-on hint instead of the connection
     // hint. Same outage class, second spelling.

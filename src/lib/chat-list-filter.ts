@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Audit-2 M16: the chat-list search + filter survive the 768px
+ * The chat-list search + filter survive the 768px
  * breakpoint flip. The desktop list (InboxPane) and the mobile list
  * (MobileChats) are DIFFERENT components — the layout unmounts one
  * and mounts the other on resize — so their local useState(search /
@@ -36,7 +36,7 @@ function getSnapshot(): ChatListFilterState {
 }
 
 export function useChatListFilter(): ChatListFilterState {
-  // Audit-4 L60: subscribe/getSnapshot hoisted to module scope —
+  // Subscribe/getSnapshot hoisted to module scope,
   // the old inline arrows changed identity every render, so React
   // resubscribed on every render of every consumer (churn, not
   // incorrectness). Same shape as usePushHealFailure.
@@ -51,7 +51,7 @@ export function setChatListFilter(filter: ChatListFilter) {
   setState({ filter });
 }
 
-// Audit-3 A4-N14: clear on sign-out / session swap (called from
+// Clear on sign-out / session swap (called from
 // handleAuthEventForCache) — the filter otherwise survived logout on
 // a shared device and greeted the next account with the previous
 // user's search text.

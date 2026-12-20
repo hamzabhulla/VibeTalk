@@ -4,7 +4,7 @@ import { isAllowedAttachmentMime } from "./attachment-mimes";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 
-// Audit-4 L66: fail fast with a clear error if the env is unset —
+// Fail fast with a clear error if the env is unset,
 // the old code built `undefined/storage/v1/upload/resumable` and
 // uploads failed obscurely. (client.ts throws the same way, but
 // its Proxy is lazy, so this check is also the guard if the call
@@ -31,9 +31,9 @@ export async function uploadAttachment(
   if (file.size > 1024 * 1024 * 1024) {
     throw new Error("This file exceeds the 1 GB attachment limit.");
   }
-  // Audit-4 L66: env validated before any work (see requireSupabaseUrl).
+  // Env validated before any work (see requireSupabaseUrl).
   const supabaseUrl = requireSupabaseUrl();
-  // Audit-4 L12: MIME gate BEFORE any bytes upload — the server
+  // MIME gate BEFORE any bytes upload, the server
   // (sendMessage) rejects disallowed types AFTER upload, which used
   // to leave an orphaned dangerous-type object in storage (HTML /
   // SVG / executable uploaded, send rejected, object orphaned). The
@@ -64,7 +64,7 @@ export async function uploadAttachment(
       },
       uploadDataDuringCreation: true,
       removeFingerprintOnSuccess: true,
-      // Audit-2 H10: resume MUST be keyed to THIS object. tus's default
+      // Resume MUST be keyed to THIS object. Tus's default
       // fingerprint is (name, type, size, lastModified, endpoint) — it
       // knows nothing about the fresh per-call `path`, so retrying the
       // same file resumed the OLD upload (old objectName) while this
@@ -140,9 +140,9 @@ export async function uploadAvatar(
   userId: string,
   onProgress?: (p: UploadProgress) => void,
 ): Promise<string> {
-  // Audit-4 L66: env validated before any work (see requireSupabaseUrl).
+  // Env validated before any work (see requireSupabaseUrl).
   const supabaseUrl = requireSupabaseUrl();
-  // Audit-2 M66: raster-only allowlist, matching the server-side
+  // Raster-only allowlist, matching the server-side
   // magic-byte check in updateProfile (assertValidAvatarFile). SVG is
   // rejected on both sides (a document format that can carry script).
   // This client check is UX only — the server re-validates the bytes.
@@ -169,7 +169,7 @@ export async function uploadAvatar(
       },
       uploadDataDuringCreation: true,
       removeFingerprintOnSuccess: true,
-      // Audit-2 H10: same as uploadAttachment — resume keyed to THIS
+      // Same as uploadAttachment, resume keyed to THIS
       // object (path in the fingerprint), so a retry of the same file
       // can never resume an old avatar object while returning a new
       // path (which would leave the profile pointing at a dead file).

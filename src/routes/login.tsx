@@ -34,24 +34,24 @@ function LoginPage() {
   const [forgot, setForgot] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
-  // M62: resend cooldown (60s) — shared by the verification resend
+  // Resend cooldown (60s), shared by the verification resend
   // and the reset "Send again" button.
   const resendCooldown = useResendCooldown(60);
   const { next } = Route.useSearch();
 
-  // Audit-2 L26: destination after login — validated by the shared
+  // Destination after login, validated by the shared
   // safeNextPath (URL parsing + same-origin + app-route allowlist).
-  // Audit-3 L26-wiring: do NOT pass the whole validated string to
+  // Do NOT pass the whole validated string to
   // navigate({ to }) — the router treats `to` as a PURE pathname, so
   // the built location has the query/hash baked into the pathname
   // with an EMPTY search. A full-cycle test with the real router
   // showed every shape landing correctly (no 404 reproduced — the
-  // audit stopped at the intermediate location; history.pushState +
+  // stopped at the intermediate location; history.pushState +
   // load re-parses the URL), but the usage is contract-violating
   // and fragile: anything reading the built location (e.g. a future
   // validateSearch) sees empty search. A full-document replace lets
   // the browser parse the query/hash natively and the router boots
-  // on the correct location; replace semantics keep M39 (Back from
+  // on the correct location; replace semantics keep (Back from
   // the destination does not return to /login).
   const safeNext = safeNextPath(next);
   const goNext = useCallback(() => {
@@ -66,11 +66,11 @@ function LoginPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      // M56: trim — "user@example.com " (autofill/paste trailing space)
+      // Trim, "user@example.com " (autofill/paste trailing space)
       // fails on login while register (which trims) succeeds.
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) {
-        // Audit-2 M11: NEVER surface GoTrue's raw message — "Email not
+        // NEVER surface GoTrue's raw message, "Email not
         // confirmed" + a conditional resend box told an attacker the
         // account exists AND is unconfirmed (account-existence oracle).
         // Every login failure gets the identical generic message.
@@ -80,11 +80,11 @@ function LoginPage() {
       toast.success("Welcome back!");
       goNext();
     } catch (err) {
-      // H14: without this, a throw (network failure, …) skipped
+      // Without this, a throw (network failure, …) skipped
       // setBusy(false) and left the button stuck on "Signing in…"
       // with no error shown.
-      // Audit-6 A6-INFO-5: the raw err.message no longer reaches
-      // the toast (the L9 sanitization was never applied here).
+      // The raw err.message no longer reaches
+      // the toast (the sanitization was never applied here).
       // Same house pattern as register/join: only a transport
       // failure and the app's own rate-limit message may surface;
       // everything else is generic (no account oracle, no
@@ -102,7 +102,7 @@ function LoginPage() {
     }
   };
 
-  // Audit-2 M11: the resend outcome must not become an oracle either
+  // The resend outcome must not become an oracle either
   // — a GoTrue "already confirmed" error would reveal the account IS
   // confirmed. Every GoTrue outcome (sent, already-confirmed, no such
   // account) gets the SAME neutral message + cooldown; only a
@@ -113,11 +113,11 @@ function LoginPage() {
   const RESEND_NEUTRAL =
     "If this email has an unverified account, a verification link is on its way.";
   const onResend = async () => {
-    // Audit-3 A2-N8: handler-level cooldown gate (same as
+    // Handler-level cooldown gate (same as
     // sendResetEmail) — the button's `disabled` state alone does not
     // stop a same-tick double-click or programmatic double-invocation.
     if (resendCooldown.coolingDown) return;
-    // Audit-2 L16: this is a plain click, not a form submit — the
+    // This is a plain click, not a form submit, the
     // browser's required/type=email validation never runs. Without a
     // guard, an empty email burned a Supabase call + a cooldown and
     // showed "link is on its way" for a link that was never sent.
@@ -159,14 +159,14 @@ function LoginPage() {
     await sendResetEmail();
   };
 
-  // M61: extracted so the reset-sent "didn't get it" view can re-send
+  // Extracted so the reset-sent "didn't get it" view can re-send
   // (the old view only offered "Back to login" — no re-check path).
   const sendResetEmail = async () => {
-    // Audit-2 M13: gate the HANDLER too, not just the button — "Back
+    // Gate the HANDLER too, not just the button, "Back
     // to login" → "Forgot password?" re-rendered the form with an
     // ungated submit, bypassing the cooldown the sent-view enforces.
     if (resendCooldown.coolingDown) return;
-    // Audit-4 L3: same guards as onResend — the "Send again" button
+    // Same guards as onResend, the "Send again" button
     // calls this directly (not a form submit), so the browser's
     // required/type=email validation never runs there. Without a
     // guard, an empty/invalid email burned a Supabase call + a
@@ -190,7 +190,7 @@ function LoginPage() {
       resendCooldown.start();
       setResetSent(true);
     } catch (err) {
-      // Audit-4 L3: never toast the raw GoTrue error (mirrors
+      // Never toast the raw GoTrue error (mirrors
       // onResend). AuthRetryableFetchError = network — say so.
       // Anything else gets the neutral sent view: GoTrue returns
       // success for nonexistent emails anyway, so the view leaks
@@ -207,7 +207,7 @@ function LoginPage() {
     }
   };
 
-  // Audit-2 L28: never flash the form to a logged-in user. While
+  // Never flash the form to a logged-in user. While
   // the session is still loading a hard navigate here showed the
   // full form for a beat before the redirect fired; and gating on
   // `loading` alone would still flash one frame after load (the
@@ -235,7 +235,7 @@ function LoginPage() {
         resetSent ? (
           <div style={{ textAlign: "center", padding: "8px 0 4px" }}>
             <p style={{ fontSize: 14, color: "#374151", lineHeight: 1.7 }}>
-              {/* M61: no unconditional "we sent" — Supabase returns
+              {/* No unconditional "we sent", Supabase returns
                   success for non-existent emails too (anti-enumeration),
                   and a misconfigured SMTP means no mail goes out at
                   all. The conditional copy is honest about both. */}
@@ -369,7 +369,7 @@ function LoginPage() {
           </div>
         </div>
         <div className="form-meta">
-          {/* M63: the "Keep me signed in" checkbox was dead — `remember`
+          {/* The "Keep me signed in" checkbox was dead, `remember`
               was never read, and the session ALWAYS persisted to
               localStorage (storage is fixed at client creation). A
               checkbox promising session-only login was a false
@@ -409,7 +409,7 @@ function LoginPage() {
         <p>New to VibeTalk?</p>
         <Link to="/register" search={{ next }} className="text-link">Create account</Link>
       </div>
-      {/* Audit-3 A3-06: carry ?next= into /join so the join → login
+      {/* Carry ?next= into /join so the join → login
           leg can carry it back (otherwise the deep link is lost). */}
       <Link to="/join" search={{ next }} className="outline-join-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">

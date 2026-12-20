@@ -253,7 +253,7 @@ export function AuthShell({
   subheading: string;
   children: ReactNode;
 }) {
-  // Audit-2 M18: the auth pages are a fixed LIGHT design rendered
+  // The auth pages are a fixed LIGHT design rendered
   // via their own scoped CSS (.page-shell carries the white
   // background + light color-scheme). The old effect mutated <html>
   // (.dark removal, colorScheme, body background) post-paint and
@@ -358,7 +358,7 @@ export function AuthShell({
               <p className="auth-subheading">{subheading}</p>
             </div>
             {children}
-            {/* M91: the old footer claimed agreement to Terms + a
+            {/* The old footer claimed agreement to Terms + a
                 Privacy Policy that don't exist anywhere (no pages,
                 no links) — a hollow legal claim. Dropped instead of
                 inventing legal text; real Terms/Privacy pages are a

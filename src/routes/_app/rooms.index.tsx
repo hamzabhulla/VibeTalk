@@ -3,7 +3,7 @@ import { MessageCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_app/rooms/")({
   component: RoomsIndex,
-  // Audit-4 L80: this route consumes no search keys.
+  // This route consumes no search keys.
   validateSearch: () => ({}),
 });
 

@@ -71,7 +71,7 @@ function previewText(
     return `${mine ? "You" : preview.display_name}: ${callPreviewText(preview.body)}`;
   const body = (preview.body ?? "").trim();
   if (!body) return "";
-  // Never show ciphertext in a preview. Audit-3 A4-N32: only treat
+  // Never show ciphertext in a preview. Only treat
   // E2E1: as encrypted in E2EE rooms — a fake E2E1: body in a
   // non-E2EE room (legacy rows; new ones are rejected by sendMessage)
   // renders as plain text, never with a lock icon.
@@ -98,7 +98,7 @@ export function InboxPane() {
   const unreadFn = useServerFn(getUnreadCounts);
 
   // Unread badges (WhatsApp-style counts on each chat).
-  // M79: no more fail-silent [] — see MobileChats for the same fix.
+  // No more fail-silent [], see MobileChats for the same fix.
   const {
     data: unreadRows,
     isError: unreadError,
@@ -121,7 +121,7 @@ export function InboxPane() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const selectedId = pathname.startsWith("/rooms/") ? pathname.split("/")[2] : null;
 
-  // Audit-2 M41: same as MobileChats — rooms/dms errors used to
+  // Same as MobileChats, rooms/dms errors used to
   // render as "No conversations yet." (a failed fetch looked like
   // zero chats). ANY failure wins over a partial list.
   const {
@@ -135,7 +135,7 @@ export function InboxPane() {
   } = useInfiniteQuery({
     queryKey: ["rooms"],
     queryFn: ({ pageParam }) =>
-      // Audit-4 M5: paginate — the old bare list() showed only the
+      // Paginate, the old bare list() showed only the
       // first 200 rooms; rooms beyond were unreachable. Same
       // useInfiniteQuery + Load-more pattern as MobileCalls.
       (pageParam ? list({ data: { cursor: pageParam } }) : list())
@@ -167,7 +167,7 @@ export function InboxPane() {
   });
 
   // Per-chat pin/mute state for the chat menu + pinned sorting.
-  // Audit-2 M47: memberships errors used to render as "nothing pinned
+  // Memberships errors used to render as "nothing pinned
   // or muted" — see MobileChats for the same fix.
   const {
     data: memberships,
@@ -224,7 +224,7 @@ export function InboxPane() {
       y,
       pinned: !!mm?.pinned,
       muted: !!mm?.muted,
-      // Audit-2 M47: on a memberships failure the pin/mute state is
+      // On a memberships failure the pin/mute state is
       // UNKNOWN, not false — the menu disables those items + retries.
       pinMuteUnknown: membershipsError,
       // Only the room creator can delete a room — there are no admins.
@@ -239,7 +239,7 @@ export function InboxPane() {
     qc.invalidateQueries({ queryKey: ["dms"] });
     qc.invalidateQueries({ queryKey: ["my-memberships"] });
   };
-  // Audit-3 A4-N27: per-chat in-flight guard for pin / mute /
+  // Per-chat in-flight guard for pin / mute /
   // mark-read. Rapid double-clicks used to fire duplicate calls
   // (server-side idempotent, but double toasts + wasted round-trips).
   const chatActionInFlightRef = useRef(new Set<string>());
@@ -280,7 +280,7 @@ export function InboxPane() {
       qc.invalidateQueries({ queryKey: ["unread-counts"] });
       toast.success("Marked as read");
     } catch (err) {
-      // M79: was silently swallowed — the user saw neither an error
+      // Was silently swallowed, the user saw neither an error
       // nor the success toast, so "Mark as read" looked like a no-op.
       console.warn("[chats] mark as read failed:", err);
       toast.error("Couldn't mark as read");
@@ -288,7 +288,7 @@ export function InboxPane() {
       chatActionInFlightRef.current.delete(key);
     }
   };
-  // Audit-2 L31: double-submit guard. `deleting` disables the
+  // Double-submit guard. `deleting` disables the
   // buttons (visual); `deletingRef` is the airtight guard — state
   // updates are async, so a second click in the same tick could
   // otherwise slip through before the re-render lands.
@@ -310,7 +310,7 @@ export function InboxPane() {
       refreshChats();
       qc.invalidateQueries({ queryKey: ["thread-previews"] });
       qc.invalidateQueries({ queryKey: ["unread-counts"] });
-      // M45: if the deleted/left room is the one open in the right
+      // If the deleted/left room is the one open in the right
       // pane, navigate away — otherwise the conversation view stays
       // mounted on a now-dead room.
       if (chatId === selectedId) navigate({ to: "/rooms", replace: true });
@@ -335,7 +335,7 @@ export function InboxPane() {
     isError: previewError,
     refetch: refetchPreviews,
   } = useQuery({
-    // Audit-3 A1-L42: never sort the memoized array in place.
+    // Never sort the memoized array in place.
     queryKey: ["thread-previews", [...allIds].sort().join(",")],
     enabled: allIds.length > 0,
     queryFn: () =>
@@ -349,18 +349,18 @@ export function InboxPane() {
     [previewList],
   );
 
-  // Audit-2 M55: track the rooms-list channel's liveness (room view's
+  // Track the rooms-list channel's liveness (room view's
   // rtLive pattern). A failed subscribe used to fail silently — the
   // list went stale with no hint that live updates were dead.
   const [listLive, setListLive] = useState(false);
   const listDisconnectedRef = useRef(false);
   useEffect(() => {
-    // M35: see the profiles handler below — presence heartbeats
+    // See the profiles handler below, presence heartbeats
     // arrive for every user every 25s, so the profiles invalidation
     // is throttled to at most once per 15s.
     let alive = true;
     let lastProfilesInvalidate = 0;
-    // Audit-2 M30: coalesce list invalidations — a burst of N
+    // Coalesce list invalidations, a burst of N
     // messages used to fire 4 invalidations per message (4×N
     // refetches). Leading + trailing throttle at 500ms: the first
     // event refreshes at once; later events in the window collapse
@@ -396,11 +396,11 @@ export function InboxPane() {
       .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => {
         scheduleListKeys("thread-previews", "rooms", "dms", "unread-counts");
       })
-      // M44: pin/mute live in room_members (another browser's change
+      // Pin/mute live in room_members (another browser's change
       // never invalidated ["my-memberships"]); mark-as-read lives in
       // read_receipts (another device's read never refreshed
       // ["unread-counts"] except as a new-message side effect).
-      // Audit-2 M22: a removed room must vanish / a newly-added room
+      // A removed room must vanish / a newly-added room
       // must appear in the list without a refresh.
       .on("postgres_changes", { event: "*", schema: "public", table: "room_members" }, () => {
         scheduleListKeys("my-memberships", "rooms", "dms");
@@ -409,11 +409,11 @@ export function InboxPane() {
         scheduleListKeys("unread-counts");
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "presence" }, () => {
-        // Audit-6 B-D1: this binding watched public.profiles — dead
-        // since §C3 made profiles own-row-only (postgres_changes
+        // This binding watched public.profiles, dead
+        // since made profiles own-row-only (postgres_changes
         // honours RLS, so another user's row can never arrive).
-        // Presence lives in the presence table now (LOW-13), whose
-        // read policy delivers visible users' rows. M35 throttle
+        // Presence lives in the presence table now, whose
+        // read policy delivers visible users' rows. Throttle
         // kept: presence ticks ~25s per online user; the 120s
         // staleness window makes a 15s throttle lossless for
         // display (≤4 refetches/minute).
@@ -422,7 +422,7 @@ export function InboxPane() {
         lastProfilesInvalidate = now;
         qc.invalidateQueries({ queryKey: ["dms"] });
       })
-      // Audit-2 M55: status callback (was a bare .subscribe() — a
+      // Status callback (was a bare .subscribe(), a
       // failed subscribe failed silently). On re-SUBSCRIBED after a
       // disconnect, refresh the whole list — events were missed
       // while the socket was down. The coalescer makes it one batch.
@@ -451,7 +451,7 @@ export function InboxPane() {
     };
   }, [qc]);
 
-  // Audit-2 M16: search + filter live in the shared chat-list store,
+  // Search + filter live in the shared chat-list store,
   // not local state — the mobile list (MobileChats) is a different
   // component, and a 768px resize swaps one for the other. Local
   // state would reset; the store survives the swap.
@@ -500,7 +500,7 @@ export function InboxPane() {
         kind: "direct",
         name: p?.display_name ?? "Direct message",
         isPrivate: false,
-        // Audit-2 L36: read the flag from the DM row — hardcoding
+        // Read the flag from the DM row, hardcoding
         // false meant an E2EE DM could never show its 🔒.
         isE2EE: !!(d as { is_e2ee?: boolean }).is_e2ee,
         createdBy: null,
@@ -547,7 +547,7 @@ export function InboxPane() {
   const [isPrivate, setIsPrivate] = useState(true);
   const [isE2EE, setIsE2EE] = useState(false);
   const [creating, setCreating] = useState(false);
-  // Audit-2 M28: ref guard — `creating` state flips async, so a fast
+  // Ref guard, `creating` state flips async, so a fast
   // double-Enter ran submit twice → two rooms. Same pattern as the
   // room page's sendingRef.
   const creatingRef = useRef(false);
@@ -597,7 +597,7 @@ export function InboxPane() {
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <h1 className="text-[20px] font-extrabold tracking-[-0.025em]">Chats</h1>
-            {/* Audit-2 M55: visible when the list's realtime channel is down. */}
+            {/* Visible when the list's realtime channel is down. */}
             {!listLive && (
               <span
                 className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400"
@@ -612,7 +612,7 @@ export function InboxPane() {
             open={open}
             onOpenChange={(o) => {
               setOpen(o);
-              // M81: same as mobile — X/Escape/outside-click close
+              // Same as mobile, X/Escape/outside-click close
               // used to leave the flags stale for the next room.
               if (!o) {
                 setDesc("");
@@ -701,7 +701,7 @@ export function InboxPane() {
             type="search"
             value={search}
             onChange={(e) => setChatListSearch(e.target.value)}
-            // M85: was "Search chats and people" — the filter only
+            // Was "Search chats and people", the filter only
             // matches existing chats, there are no people results.
             // People search lives on the People page.
             placeholder="Search chats"
@@ -711,7 +711,7 @@ export function InboxPane() {
         </label>
       </header>
 
-      {/* M79: retry surface — unread/preview failures used to render
+      {/* Retry surface, unread/preview failures used to render
           as an empty-looking list with no hint anything failed. */}
       {(unreadError || previewError || membershipsError) && (
         <button
@@ -801,7 +801,7 @@ export function InboxPane() {
                   selectedId === t.id ? "bg-accent" : ""
                 }`}
                 onKeyDown={(e) => {
-                  // Audit-4 M26: keyboard opener for the chat menu —
+                  // Keyboard opener for the chat menu,
                   // same gap as mobile (row had only onContextMenu +
                   // onTouchStart). Shift+F10 is the standard
                   // context-menu key; preventDefault stops the
@@ -818,7 +818,7 @@ export function InboxPane() {
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  // Audit-4 M26: a keyboard-triggered contextmenu
+                  // A keyboard-triggered contextmenu
                   // (Menu key) has clientX/Y = 0 — anchor to the row
                   // instead of the top-left corner.
                   if (e.clientX === 0 && e.clientY === 0) {
@@ -912,7 +912,7 @@ export function InboxPane() {
               </Link>
             );
             })}
-            {/* Audit-4 M5: rooms beyond the first 200 are one tap away. */}
+            {/* Rooms beyond the first 200 are one tap away. */}
             {hasNextPage && (
               <div className="flex justify-center py-3">
                 <button

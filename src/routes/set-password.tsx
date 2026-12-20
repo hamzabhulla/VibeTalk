@@ -16,7 +16,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/set-password")({
   component: SetPassword,
-  // Audit-4 L80: this route consumes no search keys.
+  // This route consumes no search keys.
   validateSearch: () => ({}),
   head: () => ({
     meta: [{ title: "Set your password — VibeTalk" }],
@@ -24,14 +24,14 @@ export const Route = createFileRoute("/set-password")({
 });
 
 /**
- * Audit-2 H1 (account pre-hijack): invite-redeem accounts are created
+ * (account pre-hijack): invite-redeem accounts are created
  * with a SERVER-GENERATED RANDOM password nobody knows, so a redeemer
  * can never log in with a password they chose. The owner finishes setup
  * here after verifying their email: /auth/callback routes flagged
  * sessions (user_metadata.password_setup_pending === true) here, and
  * the _app layout guards flagged sessions on every protected page.
  *
- * Audit-4 C1: the metadata flag is a UX HINT ONLY — any session can
+ * The metadata flag is a UX HINT ONLY, any session can
  * overwrite its own metadata via updateUser({ data }), so the flag
  * must never be the authorization for a password set. The real gate
  * is the server-side password_setup_pending row: this page verifies
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/set-password")({
  * through completePasswordSetup (admin API), never a client
  * updateUser call with a password.
  */
-// Audit-5 B2-HIGH: completePasswordSetup / clearPasswordSetupPending
+// CompletePasswordSetup / clearPasswordSetupPending
 // clear the metadata flag SERVER-side (admin API), but the client
 // session's JWT still carries the old flag until it refreshes — the
 // _app bounce reads the stale flag and loops /rooms ↔ /set-password
@@ -75,7 +75,7 @@ function SetPassword() {
   );
 
   useEffect(() => {
-    // Audit-5 B2-HIGH: this effect is the mount-time GATE only. Once
+    // This effect is the mount-time GATE only. Once
     // the flow has moved on (form shown / done / error), a session
     // change must not re-run the gate's navigations — in particular
     // the post-submit session refresh would bounce the user to
@@ -91,7 +91,7 @@ function SetPassword() {
       navigate({ to: "/rooms", replace: true });
       return;
     }
-    // Audit-4 C1: verify with the SERVER before showing the form —
+    // Verify with the SERVER before showing the form,
     // the metadata flag above is only the UX hint. A flipped flag
     // reaches this page but never the submit.
     let cancelled = false;
@@ -105,7 +105,7 @@ function SetPassword() {
         }
         // Stale flag (metadata true, server false): heal it so the
         // _app bounce stops firing, refresh the client session so
-        // the bounce actually sees the cleared flag (B2-HIGH), then
+        // the bounce actually sees the cleared flag, then
         // leave.
         await clearPending().catch(() => null);
         await refreshClientSession();
@@ -138,17 +138,17 @@ function SetPassword() {
     }
     setBusy(true);
     try {
-      // Audit-4 C1: the password is set by the SERVER (admin API),
+      // The password is set by the SERVER (admin API),
       // gated on the server-side pending row — never by a client
       // updateUser call trusting the metadata flag.
       await completeSetup({ data: { password } });
-      // Audit-5 B2-HIGH: the server cleared the setup flag — refresh
+      // The server cleared the setup flag, refresh
       // the client session so the _app bounce doesn't read the stale
       // JWT and bounce /rooms -> /set-password in a loop. The 1200ms
       // "done" timer below still runs: the mount gate is status-
       // guarded, so this refresh no longer navigates away early.
       await refreshClientSession();
-      // M7 deliberately NOT applied here: this is first-time setup,
+      // Deliberately NOT applied here: this is first-time setup,
       // not rotation — the account was just created by the email
       // signup flow, so no other-device session exists to revoke.
       // A global sign-out here would only kick the user to login for
@@ -233,7 +233,7 @@ function SetPassword() {
             >
               Try again
             </Button>
-            {/* Audit-5 B2-MEDIUM: navigate WITHOUT clearPending(). The
+            {/* Navigate WITHOUT clearPending(). The
                 error state means the server check FAILED (transient) —
                 it is not a verdict of "not pending". Clearing here
                 deleted the one-time pending row, so a user who IS
