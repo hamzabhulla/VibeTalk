@@ -1,20 +1,19 @@
 -- =====================================================================
--- VibeTalk — AUDIT #2 FIXES (2026-10-18, second independent audit)
+-- VibeTalk database fixes, part 2 (2026-10-18)
 -- ---------------------------------------------------------------------
 -- Run AFTER supabase/vibetalk-all-pending.sql.
 -- MANDATORY, not optional: sections here are the SINGLE definition of
--- several policies/triggers (H27 messages/reactions, C4 INSERT+UPDATE
--- triggers, H32 preview gate, M37 unload policy). Running only
+-- several policies/triggers (messages/reactions, INSERT+UPDATE
+-- triggers, preview gate, unload policy). Running only
 -- all-pending + audit-fixes leaves those holes open.
--- One section per SQL finding, in fix order. All sections idempotent.
--- Sections are named §C1 / §C2 / ... matching audit #2's numbering
--- (which is INDEPENDENT of audit #1's C1.. — do not confuse them).
+-- One section per fix, in order. All sections idempotent.
+-- Section order matches the order the fixes were applied in.
 -- =====================================================================
 
 -- =====================================================================
--- §C1 (audit 2) — per-call HMAC secret on call_invites
+-- Per-call HMAC secret on call_invites
 -- ---------------------------------------------------------------------
--- Audit #2 C1: offer/answer/ice signals were never server-verified —
+-- Offer/answer/ice signals were never server-verified,
 -- a spoofed offer reached setRemoteDescription(attacker SDP) = media
 -- hijack. Fix: the server generates one random 256-bit secret per call
 -- and stores it on the invite row; every offer/answer/ice signal carries
@@ -35,9 +34,9 @@ alter table public.call_invites
   add column if not exists secret text;
 
 -- =====================================================================
--- §C3 (audit 2) — profiles_read_all USING (true) -> privacy-filtered view
+-- Profiles_read_all USING (true) -> privacy-filtered view
 -- ---------------------------------------------------------------------
--- Audit #2 C3: profiles SELECT was wide open — any logged-in user could
+-- Profiles SELECT was wide open, any logged-in user could
 -- GET /rest/v1/profiles?select=* and read EVERYONE's bio, status, name,
 -- avatar, is_*_public flags, e2e_public_key, banned, muted_until,
 -- message_count. The server-fn privacy filters only applied when the
@@ -174,9 +173,9 @@ $$;
 grant execute on function public.get_thread_previews(uuid[]) to authenticated;
 
 -- =====================================================================
--- §C4 (audit 2) — members_update_own: membership-row move + joined_at backdate
+-- Members_update_own: membership-row move + joined_at backdate
 -- ---------------------------------------------------------------------
--- Audit #2 C4: the members_update_own UPDATE policy (USING auth.uid()
+-- The members_update_own UPDATE policy (USING auth.uid()
 -- = user_id, WITH CHECK auth.uid() = user_id) constrained NEITHER the
 -- old row's room NOR the new row's columns — so a direct PostgREST
 -- PATCH could MOVE your membership row into any private room/DM
@@ -187,7 +186,7 @@ grant execute on function public.get_thread_previews(uuid[]) to authenticated;
 -- creator handoff both go to the oldest remaining member).
 --
 -- Fix is three layers (defense in depth):
--- 1. DROP the UPDATE policy entirely. Audit of every code path shows
+-- 1. DROP the UPDATE policy entirely. Of every code path shows
 --    NO legitimate direct UPDATE exists: pin/mute go through the
 --    pinChat/muteChat server fns (supabaseAdmin, bypasses RLS), join
 --    is an INSERT, leave is a DELETE. The policy was pure attack
@@ -198,7 +197,7 @@ grant execute on function public.get_thread_previews(uuid[]) to authenticated;
 --    chat_actions migration (which re-creates the policy) — the
 --    trigger blocks the attack regardless of policy. IS DISTINCT FROM
 --    is NULL-safe (plain <> would let NULL sneak past).
--- 3. (Audit-3 A8-N1) A BEFORE INSERT trigger that FORCES
+-- 3. A BEFORE INSERT trigger that FORCES
 --    NEW.joined_at := now(), NEW.pinned_at := NULL,
 --    NEW.is_muted := false. The UPDATE-only trigger left the INSERT
 --    path open: direct PostgREST POST /room_members with
@@ -231,8 +230,8 @@ create trigger room_members_immutable_identity
   before update on public.room_members
   for each row execute function public.prevent_room_member_identity_change();
 
--- Audit-3 A8-N1: BEFORE INSERT — force join-time columns (see layer 3
--- in the §C4 header above). No legitimate insert sets these.
+-- BEFORE INSERT, force join-time columns (see layer 3
+-- in the header above). No legitimate insert sets these.
 create or replace function public.force_room_member_insert_defaults()
 returns trigger
 language plpgsql
@@ -252,9 +251,9 @@ create trigger room_members_insert_defaults
   for each row execute function public.force_room_member_insert_defaults();
 
 -- =====================================================================
--- §H4 (audit 2) — join endpoints: per-IP rate limit + >=128-bit tokens
+-- Join endpoints: per-IP rate limit + >=128-bit tokens
 -- ---------------------------------------------------------------------
--- Audit #2 H4: checkToken / redeemTokenAndSignup were unauthenticated
+-- CheckToken / redeemTokenAndSignup were unauthenticated
 -- with NO rate limit — unlimited code guessing (token brute-force) and
 -- account-creation spam. Tokens were created by hand with unknown
 -- entropy (no generation code in the repo). And a distinct
@@ -280,12 +279,12 @@ create trigger room_members_insert_defaults
 --      select public.create_invite_token(24);          -- 24h expiry
 --      select public.create_invite_token(null);        -- never expires
 --    Do NOT grant it to authenticated — anyone could mint invites.
---    Audit-6 G-B7 (correcting the stale note that stood here):
---    until this runs, the code-side limiter FAILS CLOSED (Audit-4
---    H7) — rate-limited flows ERROR with a console warning, they do
+-- (correcting the stale note that stood here):
+-- until this runs, the code-side limiter FAILS CLOSED (
+-- ), rate-limited flows ERROR with a console warning, they do
 --    NOT run un-limited. Run this file BEFORE/WITH the deploy.
--- CAPTCHA (Turnstile) is the remaining H4 residual — it needs your
--- Turnstile site + secret keys, same queued item as audit-1 H13/M62.
+-- CAPTCHA (Turnstile) is the remaining residual, it needs your
+-- Turnstile site + secret keys, same queued item as.
 -- =====================================================================
 create extension if not exists pgcrypto;
 
@@ -355,9 +354,9 @@ revoke all on function public.create_invite_token(int) from public;
 
 
 -- =====================================================================
--- H25. Direct PostgREST UPDATE on messages bypasses ALL server-fn validation
+-- Direct PostgREST UPDATE on messages bypasses ALL server-fn validation
 -- =====================================================================
--- Finding: policy messages_update_own_recent is USING-only (own + 5 min),
+-- Problem: policy messages_update_own_recent is USING-only (own + 5 min),
 -- no WITH CHECK, no column constraints. Direct PATCH /messages with
 -- {"room_id": "<victim-private-room>", "body": "plaintext", "type": "call"}
 -- on an own recent message SUCCEEDS. Defeats editMessage's E2EE gate,
@@ -365,9 +364,9 @@ revoke all on function public.create_invite_token(int) from public;
 -- membership/attachment gates. editMessage itself only sets
 -- body + edited_at, so the policy's breadth serves no legit path.
 --
--- Fix (same shape as C4): BEFORE UPDATE trigger that raises unless ONLY
+-- Fix (same shape as): BEFORE UPDATE trigger that raises unless ONLY
 -- body/edited_at changed, and in E2EE rooms the new body stays E2E1:
--- (mirrors editMessage's server-fn gate + the C1 INSERT gate). A WITH
+-- (mirrors editMessage's server-fn gate + the INSERT gate). A WITH
 -- CHECK cannot express OLD-vs-NEW comparisons, so a trigger is the
 -- only RLS-level mechanism. Verified: the ONLY .update() on messages
 -- in the whole codebase is editMessage (body + edited_at);
@@ -393,9 +392,9 @@ begin
      or new.room_id is distinct from old.room_id
      or new.type is distinct from old.type
      or new.user_id is distinct from old.user_id
-     -- Audit-2 M2: call_id is immutable too — otherwise a direct
+     -- Call_id is immutable too, otherwise a direct
      -- UPDATE could re-point a call entry at another callId and
-     -- defeat §M2's one-entry-per-callId unique index.
+     -- defeat the one-entry-per-callId unique index.
      or new.call_id is distinct from old.call_id
   then
     raise exception 'messages: only body/edited_at may change via UPDATE';
@@ -419,9 +418,9 @@ create trigger messages_prevent_tampering
 
 
 -- =====================================================================
--- H26. Direct PostgREST UPDATE on rooms flips is_e2ee / is_dm / is_private
+-- Direct PostgREST UPDATE on rooms flips is_e2ee / is_dm / is_private
 -- =====================================================================
--- Finding: policy rooms_update_creator is USING-only (created_by =
+-- Problem: policy rooms_update_creator is USING-only (created_by =
 -- auth.uid()), no WITH CHECK. The creator could PATCH is_e2ee=false
 -- (E2EE room downgrade — new plaintext accepted, clients treat the
 -- room as plaintext), is_e2ee=true (old plaintext history suddenly
@@ -430,9 +429,9 @@ create trigger messages_prevent_tampering
 -- / postCallMessage DM-only all misbehave), is_private either way.
 -- No server fn ever updates these flags.
 --
--- Fix (same trigger shape as C4/H25): BEFORE UPDATE trigger. Flags +
+-- Fix (same trigger shape as): BEFORE UPDATE trigger. Flags +
 -- identity are immutable via UPDATE; only name/description/
--- last_activity_at may change (the audit's allow-list: benign
+-- last_activity_at may change (the earlier allow-list: benign
 -- metadata — no code path currently writes them via RLS, but a
 -- creator rename is harmless). created_by may change ONLY via the
 -- service_role transfer path (transferCreatorOnLeave, supabaseAdmin)
@@ -470,9 +469,9 @@ create trigger rooms_prevent_flag_tampering
 
 
 -- =====================================================================
--- H27. RLS never enforces membership in public rooms (post/react w/o join)
+-- RLS never enforces membership in public rooms (post/react w/o join)
 -- =====================================================================
--- Finding: messages_insert_own + reactions_insert_own (audit-1 C1) were
+-- Problem: messages_insert_own + reactions_insert_own were
 -- keyed on can_view_room = NOT is_private OR is_member — true for EVERY
 -- public room. A non-member could POST /messages + /message_reactions
 -- to any public room directly: spam without joining, senders missing
@@ -488,8 +487,8 @@ create trigger rooms_prevent_flag_tampering
 -- sendMessage (membership checked in-fn) and toggleReaction's upsert
 -- (membership checked in-fn, ignoreDuplicates so only the INSERT
 -- policy governs); postCallMessage uses supabaseAdmin (bypasses RLS).
--- This section RE-CREATES the audit-1 C1 policies (audit-2 file runs
--- after audit-1's, so this version wins). The E2EE clause is unchanged.
+-- This section RE-CREATES the policies (file runs
+-- after 's, so this version wins). The E2EE clause is unchanged.
 drop policy if exists "messages_insert_own" on public.messages;
 create policy "messages_insert_own"
   on public.messages for insert to authenticated
@@ -515,23 +514,23 @@ create policy "reactions_insert_own"
   );
 
 -- =====================================================================
--- §H32 (audit 2) — get_thread_previews leaked private-profile sender names
+-- Get_thread_previews leaked private-profile sender names
 -- ---------------------------------------------------------------------
--- Audit #2 H32: the RPC joined the raw profiles table and returned
+-- The RPC joined the raw profiles table and returned
 -- p.display_name verbatim — a private-name sender's REAL name leaked
 -- into inbox previews of any room the caller could view.
 --
--- CORRECTION (audit's claim is STALE on this point): §C3 already fixed
+-- CORRECTION (earlier claim is STALE on this point): already fixed
 -- the per-section part — the RPC now joins profiles_public, so a
--- private NAME arrives as "Someone". What §C3 did NOT fix is the H30
+-- private NAME arrives as "Someone". What did NOT fix is the
 -- gap: the view does NOT gate names on is_public, so a user with
 -- is_public = false (sections left public) who posts in a viewable
 -- room still leaks their REAL name through this RPC.
 --
--- Fix: re-create the RPC with the H30 gate ON TOP of the view's
+-- Fix: re-create the RPC with the gate ON TOP of the view's
 -- per-section filter — is_public = false + not self + no EXISTING DM
 -- with the caller -> 'Someone'. (A shared GROUP room does NOT count
--- as a contact — same contract as H30.) The gate MUST live here: the
+-- as a contact, same contract as.) The gate MUST live here: the
 -- RPC is GRANTed to authenticated, so anyone can call it directly via
 -- PostgREST; server-fn post-filtering would not close that hole.
 -- SECURITY INVOKER preserved (messages RLS still the caller's), so
@@ -580,9 +579,9 @@ $$;
 grant execute on function public.get_thread_previews(uuid[]) to authenticated;
 
 -- =====================================================================
--- §H33 (audit 2) — call_invites direct RLS INSERT bypasses the call gate
+-- Call_invites direct RLS INSERT bypasses the call gate
 -- ---------------------------------------------------------------------
--- Audit #2 H33: the §5 policy call_invites_insert_caller (WITH CHECK
+-- The §5 policy call_invites_insert_caller (WITH CHECK
 -- auth.uid() = caller_id) let ANY authenticated user insert an
 -- arbitrary row — caller_id = self, ANY callee_id, ANY callId,
 -- status = 'ringing'. getPendingInvites / getCallInvite then showed it
@@ -601,26 +600,26 @@ grant execute on function public.get_thread_previews(uuid[]) to authenticated;
 -- default. The SELECT policy (participants-only) is KEPT — it is the
 -- correct posture for any future RLS read.
 --
--- WARNING (H34 territory): the policy is ALSO defined in
+-- WARNING (territory): the policy is ALSO defined in
 -- vibetalk-all-pending.sql §5 and vibetalk-call-invites.sql — re-running
--- either file resurrects it until H34 removes it at the source.
+-- either file resurrects it until removes it at the source.
 -- =====================================================================
 drop policy if exists "call_invites_insert_caller" on public.call_invites;
 
 -- =====================================================================
--- §H34 (audit 2) — ONE definition per policy (single source of truth)
+-- ONE definition per policy (single source of truth)
 -- ---------------------------------------------------------------------
--- Audit #2 H34: the SAME policy lived in several hand-pasted files with
+-- The SAME policy lived in several hand-pasted files with
 -- DIFFERENT strictness, and every file claimed "safe to re-run":
 --   * typing_write_own — all-pending §3 (LOOSE: auth.uid() = user_id)
---     vs audit-fixes §M13 (STRICT: membership required). Re-running
---     all-pending silently reverted M13: non-members could write
+-- vs audit-fixes (STRICT: membership required). Re-running
+-- all-pending silently reverted: non-members could write
 --     fake "typing…" rows again.
---   * members_join_self — audit-fixes TWICE (§H1: is_private only vs
---     §M104: + is_dm). The loose one is deleted from §H1 (below) —
---     §M104 is now the single definition.
+-- * members_join_self, audit-fixes TWICE (is_private only vs
+-- + is_dm). The loose one is deleted from (below),
+-- Is now the single definition.
 --   * call_invites_insert_caller — all-pending §5 + the standalone
---     vibetalk-call-invites.sql, both re-creating the policy §H33
+-- vibetalk-call-invites.sql, both re-creating the policy
 --     dropped (direct INSERT = fake ringing).
 --   * calls_* / call_invites_read_participants — all-pending §2/§5 +
 --     the standalone files (identical bodies, but two sources).
@@ -630,18 +629,18 @@ drop policy if exists "call_invites_insert_caller" on public.call_invites;
 --   * vibetalk-all-pending.sql defines NO policies (DDL only).
 --   * The standalone vibetalk-calls.sql / vibetalk-call-invites.sql are
 --     DDL-only + marked SUPERSEDED (their policy blocks are deleted).
---   * This section (§H34) is the single home of the four policies that
+-- * This section is the single home of the four policies that
 --     used to live in all-pending / the standalone files, moved VERBATIM
 --     (bodies unchanged — typing_read_members was already membership-
 --     based; calls_* own-row-only; call_invites read participants-only).
---   * typing_write_own stays ONLY in audit-fixes §M13 (strict) — NOT
---     duplicated here. members_join_self stays ONLY in audit-fixes §M104.
---   * call_invites_insert_caller is defined NOWHERE (H33 dropped it).
+-- * typing_write_own stays ONLY in audit-fixes (strict), NOT
+-- duplicated here. Members_join_self stays ONLY in audit-fixes.
+-- * call_invites_insert_caller is defined NOWHERE (dropped it).
 --   * messages_insert_own / reactions_insert_own: SINGLE definition in
---     audit2 §H27 (audit-3 A8-N5 hygiene — audit-fixes §C1 no longer
---     defines them; H27 is the only definition, so re-running the
---     files in any order cannot revert H27. receipts_write_own stays
---     ONLY in audit-fixes §C1 — H27 does not define it.)
+-- (hygiene, audit-fixes no longer
+-- defines them; is the only definition, so re-running the
+-- files in any order cannot revert. Receipts_write_own stays
+-- ONLY in audit-fixes, does not define it.)
 -- Run order: all-pending -> audit-fixes -> audit2-fixes. Re-running
 -- all-pending afterwards changes NO policy (it defines none).
 --
@@ -649,7 +648,7 @@ drop policy if exists "call_invites_insert_caller" on public.call_invites;
 --   select policyname, tablename, cmd from pg_policies
 --   where schemaname = 'public' order by tablename, policyname;
 -- Expected: typing_status shows typing_read_members + typing_write_own
--- (the M13 membership version — check pg_policies.qual contains
+-- (the membership version, check pg_policies.qual contains
 -- "room_members"); room_members shows members_join_self ONCE (qual
 -- contains "is_dm"); call_invites shows ONLY
 -- call_invites_read_participants (NO insert policy); calls shows
@@ -668,7 +667,7 @@ create policy "typing_read_members" on public.typing_status
   );
 
 -- calls_select_own + calls_insert_own — moved from all-pending §2
--- (Audit-6 G-B9: `to authenticated` added — they were the repo's
+-- (`to authenticated` added, they were the repo's
 -- only policies without it; semantics unchanged, since auth.uid()
 -- is NULL for anon and no row could ever match).
 drop policy if exists "calls_select_own" on public.calls;
@@ -690,9 +689,9 @@ create policy "call_invites_read_participants"
   using (auth.uid() = caller_id or auth.uid() = callee_id);
 
 -- =====================================================================
--- §M2 (audit 2) — one call entry per callId (unique constraint)
+-- One call entry per callId (unique constraint)
 -- ---------------------------------------------------------------------
--- Audit #2 M2: postCallMessage accepted self-reported status/duration
+-- PostCallMessage accepted self-reported status/duration
 -- and had no per-callId uniqueness — the caller could post
 -- "completed, 86400s" for a 5s missed call, then post again. The code
 -- fix (same change) binds the proof to this DM + type + 24h freshness
@@ -700,7 +699,7 @@ create policy "call_invites_read_participants"
 -- the atomic backstop: a call_id column + partial unique index, so
 -- even two SIMULTANEOUS duplicate posts cannot both land (an
 -- existence check would TOCTOU). Old call entries keep call_id NULL
--- (the partial index ignores them). The §H25 trigger is amended to
+-- (the partial index ignores them). The trigger is amended to
 -- make call_id immutable (no re-pointing via UPDATE).
 -- Run order: AFTER vibetalk-all-pending.sql §6 (the 'call' enum value
 -- must exist — the index predicate references it).
@@ -712,10 +711,10 @@ create unique index if not exists messages_call_id_unique
   where type = 'call' and call_id is not null;
 
 -- =====================================================================
--- §M37 (audit 2) — unload hangup: participants may mark their own
+-- Unload hangup: participants may mark their own
 -- invite "ended" directly (keepalive PATCH during pagehide)
 -- ---------------------------------------------------------------------
--- Audit #2 M37: tab close sent no hangup — the peer hung until the
+-- Tab close sent no hangup, the peer hung until the
 -- ring timeout / ICE detection. The code fix (same change) fires a
 -- keepalive PATCH to this row + a sync Realtime `end` signal on
 -- pagehide/stop. The server fn CANNOT take a beacon: its body must
@@ -736,7 +735,7 @@ create unique index if not exists messages_call_id_unique
 -- transitions (ringing->accepted/declined/ended, accepted->ended)
 -- all pass; the 5-min stale-row cleanup (status-only) passes.
 -- createCallInvite's upsert is an INSERT — untouched (BEFORE UPDATE).
--- (Audit-3 hygiene) DROP POLICY first: without it, re-running this
+-- (hygiene) DROP POLICY first: without it, re-running this
 -- file fails on the duplicate policy (CREATE POLICY has no
 -- IF NOT EXISTS).
 -- =====================================================================
@@ -777,7 +776,7 @@ create trigger call_invites_immutable
   for each row execute function public.prevent_call_invite_tampering();
 
 -- =====================================================================
--- §M40 — 'cancelled' call outcome (audit-2 M40)
+-- 'cancelled' call outcome
 -- Caller-cancelled calls were recorded + messaged as "missed" and the
 -- callee got a missed-call push for a call the caller deliberately
 -- aborted. The engine now records "cancelled" (see calls.ts), but the
@@ -791,8 +790,8 @@ alter table public.calls add constraint calls_status_check
   check (status in ('completed', 'missed', 'declined', 'failed', 'cancelled'));
 
 -- =====================================================================
--- §M53 — Presence moves out of `profiles` into its own table
--- (audit-2 M53: heartbeat broadcast storm)
+-- Presence moves out of `profiles` into its own table
+-- (heartbeat broadcast storm)
 --
 -- Root cause: touch_presence UPDATEed `profiles` every 25s per online
 -- user, and `profiles` is in the supabase_realtime publication — so
@@ -802,10 +801,10 @@ alter table public.calls add constraint calls_status_check
 -- Fix: the heartbeat now writes ONLY the `presence` table, which is
 -- NEVER added to the publication (new tables are not auto-added; the
 -- verify query below must return 0 rows). Presence reaches readers
--- via (a) the re-created profiles_public view (LEFT JOIN + COALESCE)
+-- via the re-created profiles_public view (LEFT JOIN + COALESCE)
 -- and (b) attachPresence() in chat.functions.ts for the table path.
 -- `profiles.last_seen_at` / `profiles.is_online` stay in place as
--- frozen legacy columns (backfill source + pre-§M53 clients); no
+-- frozen legacy columns (backfill source + older clients); no
 -- reader uses them after this migration.
 --
 -- Run AFTER vibetalk-all-pending.sql (any position in this file is
@@ -842,7 +841,7 @@ drop policy if exists "presence_write_own" on public.presence;
 create policy "presence_write_own"
   on public.presence for all to authenticated
   using (user_id = auth.uid())
-  -- Audit-3 A8-N12: bound last_seen_at — a direct PostgREST
+  -- Bound last_seen_at, a direct PostgREST
   -- upsert with a future timestamp used to report the user
   -- "online" forever (isUserOnline is 70s-staleness). The window
   -- admits the legitimate writers: touch_presence (SECURITY
@@ -880,8 +879,8 @@ grant execute on function public.touch_presence() to authenticated;
 -- for rows the backfill missed). The privacy gate is UNCHANGED.
 -- is_online is now DERIVED from the 120s staleness rule instead of the
 -- raw profiles.is_online column (which touch_presence only ever set
--- true — anyone ever online showed "Online now" forever; see H25).
--- Audit-5 B5-MEDIUM: 120s matches PRESENCE_STALENESS_MS (audit-4 L47,
+-- true, anyone ever online showed "Online now" forever;).
+-- 120s matches PRESENCE_STALENESS_MS (
 -- src/lib/presence.ts) — the view used 70s while the client moved
 -- to 120s, so other users saw you "offline" when your last
 -- heartbeat was 70-120s old even though the client judged you online.
@@ -949,23 +948,19 @@ grant select on public.profiles_public to service_role;
 --   -- profiles.last_seen_at for the same user stays frozen.
 
 -- =====================================================================
--- AUDIT-2 §M64 — profiles.e2e_public_key: garbage P-256 key brick karta hai
---   publishE2EEKey server fn isValidP256Point enforce karta hai, lekin
---   RLS UPDATE policy (profiles_update_own) user ko direct PostgREST se
---   e2e_public_key kisi bhi string par set karne deti hai. Phir
---   encryptForRoom har sender ke liye har shared room mein
---   E2EENotReadyError throw karta hai. Fix: BEFORE UPDATE trigger jo
---   e2e_public_key ko kisi bhi UPDATE par validate kare (NULL = clear
---   karna, allowed). Server fn ke publishes bhi isi trigger se guzarte
---   hain (defense in depth — fn ka JS check bilkul wahi on-curve check
---   hai, is liye agree karte hain).
---   Column-whitelist (sirf display_name/bio/custom_status/avatar_url/is_*
---   update karne dena) JAAN BOOJH KAR NAHI lagaya: profiles.message_count
---   ko ek DB trigger maintain karta hai (migration 20260515042604 line
---   157 — message insert par UPDATE profiles SET message_count+1), aur
---   ek whitelist trigger usay bhi rok dega. Wo alag careful pass hai.
+-- Profiles.e2e_public_key: a garbage P-256 key bricks encryption.
+--   publishE2EEKey checks the point in JS, but the RLS update policy
+--   lets a user set e2e_public_key to any string over PostgREST, and
+--   then encryptForRoom throws for every sender in every shared room.
+--   Fix: a BEFORE UPDATE trigger that validates the key on any update
+--   (NULL, clearing the key, stays allowed). Server publishes pass
+--   through the same trigger, and both sides run the same on-curve
+--   check, so they agree.
+--   No column whitelist on profiles updates: a DB trigger maintains
+--   profiles.message_count on message insert, and a whitelist would
+--   block that too. That needs its own careful pass.
 --   Verify (live DB): PATCH /profiles?id=eq.<self>
---   {"e2e_public_key":"garbage"} -> FAIL; valid P-256 point -> OK.
+-- {"e2e_public_key":"garbage"} -> FAIL; valid P-256 point -> OK.
 -- =====================================================================
 create or replace function public.validate_e2e_public_key(key text)
 returns boolean

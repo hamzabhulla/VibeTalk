@@ -1,12 +1,12 @@
--- VibeTalk audit-4 fixes (Audit 4, 2026-10-19). Run AFTER vibetalk-audit3-fixes.sql.
+-- VibeTalk database fixes, part 4 (2026-10-19). Run after vibetalk-audit3-fixes.sql.
 -- All sections idempotent. Run order for a fresh project:
 --   1. supabase/vibetalk-all-pending.sql
 --   2. supabase/vibetalk-audit-fixes.sql
 --   3. supabase/vibetalk-audit2-fixes.sql
 --   4. supabase/vibetalk-audit3-fixes.sql
---   5. supabase/vibetalk-audit4-fixes.sql (this file)
+--   5. supabase/vibetalk-audit4-fixes.sql
 
--- §C1 (Audit-4 CRITICAL): server-side password-setup-pending state.
+-- Server-side password-setup-pending state.
 -- The old flag lived in auth.users.user_metadata (password_setup_pending),
 -- which ANY authenticated user can overwrite via
 -- supabase.auth.updateUser({ data: { password_setup_pending: true } }) —
@@ -27,7 +27,7 @@ create table if not exists public.password_setup_pending (
 alter table public.password_setup_pending enable row level security;
 
 -- =====================================================================
--- §M27 (Audit-4 MEDIUM): can_view_room / is_room_member were a
+-- (MEDIUM): can_view_room / is_room_member were a
 -- private-room membership oracle.
 --
 -- Both are SECURITY DEFINER with GRANT EXECUTE TO authenticated —
@@ -50,7 +50,7 @@ alter table public.password_setup_pending enable row level security;
 -- changes behaviour. The GRANT stays (policies need it); the
 -- oracle is closed by the auth.uid() binding, not by revoking
 -- EXECUTE (which would break every policy that calls them).
--- Preserves audit-fixes §C1: no admin/special branches.
+-- Preserves audit-fixes: no admin/special branches.
 -- Idempotent: CREATE OR REPLACE (same signature); grants untouched.
 -- =====================================================================
 create or replace function public.is_room_member(_room_id uuid, _user_id uuid)
@@ -73,10 +73,10 @@ as $$
 $$;
 
 -- =====================================================================
--- §M29 (Audit-4 MEDIUM): storage SELECT avatar carve-out let a
+-- (MEDIUM): storage SELECT avatar carve-out let a
 -- private avatar stay directly downloadable via a known path.
 --
--- The §M18 policy (vibetalk-audit-fixes.sql) granted ANY
+-- The policy granted ANY
 -- authenticated user SELECT on ANY `<userId>/profile/<file>`
 -- object — no privacy predicate. signAvatar enforces privacy at
 -- the app layer, but anyone who saw the avatar while public (or
@@ -89,13 +89,13 @@ $$;
 -- SECURITY DEFINER function mirroring signAvatar's rule exactly
 -- (is_avatar_public, is_public + DM-contact exception). A DEFINER
 -- function is REQUIRED here — an inline profiles lookup inside
--- the policy would run under the requester's RLS, and post-C3
+-- the policy would run under the requester's RLS, and
 -- profiles is own-row-only, so the requester could never see
 -- another user's row and every avatar would deny (including via
 -- signAvatar). The owner-self case stays covered by the policy's
 -- first (uploader) branch; the function also returns true for
 -- self. Pre-privacy-SQL tolerance (columns missing) fails OPEN to
--- public, same as signAvatar (M103) — no regression before the
+-- public, same as signAvatar, no regression before the
 -- privacy SQL runs. Uploader + room branches unchanged.
 -- Idempotent: CREATE OR REPLACE the function, DROP + CREATE the
 -- policy (same name). Create the function FIRST (policy refs it).
@@ -134,7 +134,7 @@ exception
   when undefined_column then
     -- Pre-privacy-SQL: the privacy columns do not exist yet, so
     -- there is no privacy setting to honor — same tolerance as
-    -- signAvatar (M103): treat as public.
+    -- signAvatar: treat as public.
     return true;
 end;
 $$;
@@ -147,13 +147,13 @@ using (
   and (
     (storage.foldername(name))[1] = auth.uid()::text
     or (
-      -- Audit-3 A8-N11: STRICT UUID regex (see §M18) — a strict
+      -- STRICT UUID regex, a strict
       -- shape can never fail the ::uuid cast below.
       (storage.foldername(name))[2] ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and public.can_view_room(((storage.foldername(name))[2])::uuid, auth.uid())
     )
     or (
-      -- Audit-4 M29: avatar branch — the old bare
+      -- Avatar branch, the old bare
       -- `(foldername)[2] = 'profile'` carve-out granted ANY
       -- authenticated user SELECT on ANY avatar, bypassing the
       -- privacy setting. Now gated on can_view_avatar (same rule
@@ -167,7 +167,7 @@ using (
 );
 
 -- ============================================================
--- §L40 (Audit-4): atomic push-subscription cap.
+-- Atomic push-subscription cap.
 -- The code-side check in savePushSubscription is check-then-
 -- upsert: two concurrent saves can both pass it (READ COMMITTED
 -- hides the other's uncommitted row) and both insert -> 21 rows.
@@ -185,7 +185,7 @@ using (
 create or replace function public.enforce_push_subscription_cap()
 returns trigger
 language plpgsql
--- Audit-5 B5-INFO: pin search_path like every other function in
+-- Pin search_path like every other function in
 -- these files (this one was the lone exception — safe in practice,
 -- but a trigger function must not resolve tables through a
 -- caller-controlled search_path).
@@ -213,11 +213,11 @@ begin
 end;
 $$;
 
--- Audit-6 G-B4: the trigger pair is guarded — push_subscriptions
+-- The trigger pair is guarded, push_subscriptions
 -- is created by migrations/20261006090435_push_subscriptions.sql,
 -- NOT by any of the 5 run-files; on a project where that migration
 -- hasn't applied, the unguarded pair errored mid-file and
--- endangered every section after §L40 (§A5-M4/L12/L14). The
+-- endangered every section after. The
 -- function above is safe unguarded (it names the table only at
 -- fire time). If skipped, re-run this file after the migration.
 do $$
@@ -235,7 +235,7 @@ $$;
 
 
 -- =====================================================================
--- §A5-M4 (Audit-5 MEDIUM): tus uploads had no quota, no rate limit,
+-- (MEDIUM): tus uploads had no quota, no rate limit,
 -- no orphan sweep. Uploads go straight from the client to Storage
 -- with the user's JWT — the only INSERT gate was the own-folder
 -- policy, and caps (1 GB) were client-side only. One account could
@@ -252,13 +252,13 @@ $$;
 -- A tus completion inserts the object row under the uploader's own
 -- JWT, so scripted clients are gated exactly like the shipped one.
 -- The policy passes only auth.uid() — the function answers about
--- the caller's own folder (M27's binding pattern).
+-- the caller's own folder (the binding pattern).
 --
 -- (2) ORPHAN SWEEP: public.find_orphan_attachments(limit) lists
 -- chat-attachments objects older than 7 days that no messages row
 -- references (attachment_url) and that are not a live avatar
 -- (profiles.avatar_url). It deletes NOTHING: the app sweeps
--- opportunistically from sendMessage (H27's GC pattern) and removes
+-- opportunistically from sendMessage (the GC pattern) and removes
 -- the files through the Storage API (removeStoragePaths), which is
 -- the path that deletes rows + bytes for certain. The 7-day age
 -- gate protects outbox-queued uploads (an offline user's queued
@@ -317,31 +317,31 @@ as $$
 $$;
 
 revoke execute on function public.find_orphan_attachments(integer) from public, anon, authenticated;
--- Audit-6 G-B2: the revoke above left the function executable by
--- NOBODY — the MEDIUM-4 sweep (chat.functions.ts, via the admin
+-- The revoke above left the function executable by
+-- NOBODY, the sweep (chat.functions.ts, via the admin
 -- client) calls it as service_role, and its live executability
 -- silently rested on Supabase default privileges. Grant it
 -- explicitly, matching the repo convention (check_rate_limit).
 grant execute on function public.find_orphan_attachments(integer) to service_role;
 
 -- =====================================================================
--- §A5-L12 (audit-5 LOW-12): drop vestigial get_moderation_status()
+-- Drop vestigial get_moderation_status()
 -- =====================================================================
--- The admin moderation layer was REMOVED (audit-2 M2 — the
+-- The admin moderation layer was REMOVED (the
 -- middleware has "No moderation layer" explicitly), so this
 -- SECURITY DEFINER function is vestigial: nothing in the app calls
 -- it (no src/ or SQL caller anywhere), yet any authenticated user
 -- could rpc() it with ANY user id and read that user's banned /
 -- muted_until flags (PostgREST RPC bypasses table RLS on definer
 -- fns). Ban/mute ENFORCEMENT lives in the check_banned trigger
--- (vibetalk-audit-fixes.sql §C2/H9-era), not in this function, so
+-- (in vibetalk-audit-fixes.sql), not in this function, so
 -- dropping it removes an oracle with zero behavior change.
 -- Idempotent: drop-if-exists on the exact signature
 -- get_moderation_status(UUID).
 drop function if exists public.get_moderation_status(uuid);
 
 -- =====================================================================
--- §A5-L14 (audit-5 LOW-14): lock EXECUTE on 4 SECURITY DEFINER fns
+-- Lock EXECUTE on 4 SECURITY DEFINER fns
 -- =====================================================================
 -- join_public_room, leave_room_atomic, create_room_with_creator and
 -- can_view_avatar were granted EXECUTE to authenticated but never
@@ -353,9 +353,9 @@ drop function if exists public.get_moderation_status(uuid);
 -- by authenticated clients (can_view_avatar additionally from the
 -- chat-attachments storage policy, whose reads always carry an
 -- authenticated session — the authenticated grant covers it,
--- mirroring §M29).
+-- mirroring).
 -- Idempotence / ordering: each statement is wrapped in a
--- to_regprocedure DO-block (MEDIUM-6 convention) so a mis-ordered
+-- to_regprocedure DO-block so a mis-ordered
 -- run (this file before the file defining a function) does not
 -- abort; the revoke simply doesn't fire until both have run.
 do $$
@@ -392,12 +392,12 @@ end $$;
 
 
 -- =====================================================================
--- §A6-G-B3 (Audit-6): get_thread_previews was never revoked from
+-- Get_thread_previews was never revoked from
 -- PUBLIC — its migration granted EXECUTE to authenticated but left
 -- the default PUBLIC grant in place, so ANON could invoke it (the
--- one read RPC LOW-14's sweep missed). It is INVOKER + RLS-bound
+-- one read RPC the sweep missed). It is INVOKER + RLS-bound
 -- today, but the grant surface should match every other function
--- in these files. Guarded like §A5-L14.
+-- in these files. Guarded like.
 -- =====================================================================
 do $$
 begin
@@ -409,16 +409,16 @@ end $$;
 
 
 -- =====================================================================
--- §A6-G-B6 (Audit-6): search_path pinning sweep — the 9 remaining
--- trigger/validator functions (audit2: prevent_message_tampering,
+-- Search_path pinning sweep, the 9 remaining
+-- trigger/validator functions (prevent_message_tampering,
 -- prevent_room_flag_tampering, prevent_call_invite_tampering,
--- prevent_bad_e2e_key, validate_e2e_public_key; audit3:
+-- prevent_bad_e2e_key, validate_e2e_public_key;
 -- enforce_message_insert_defaults, force_typing_updated_at,
 -- prevent_bad_e2e_key_insert, enforce_rooms_insert_defaults) never
 -- pinned search_path. All are SECURITY INVOKER with fully-qualified
 -- references (no live hijack path — a consistency gap, not a
 -- vulnerability). ALTER FUNCTION pins them WITHOUT reproducing
--- their bodies; each guarded (MEDIUM-6 convention) so a
+-- their bodies; each guarded so a
 -- mis-ordered run skips instead of aborting.
 -- =====================================================================
 do $$

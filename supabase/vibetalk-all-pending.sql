@@ -5,15 +5,15 @@
 -- (project fkxgyhnivsaijzwpwpjf). Safe to re-run: every statement is
 -- idempotent (IF NOT EXISTS / DROP POLICY IF EXISTS).
 --
--- POLICY RULE (audit-2 H34 — single source of truth): THIS FILE DEFINES
+-- POLICY RULE (single source of truth): THIS FILE DEFINES
 -- NO POLICIES. It creates tables/columns/indexes, enables RLS, and
 -- adds the enum value — nothing else.
 -- Every RLS policy lives ONLY in vibetalk-audit-fixes.sql /
 -- vibetalk-audit2-fixes.sql. Run order: all-pending -> audit-fixes ->
--- audit2-fixes (audit2-fixes is MANDATORY — several policies/triggers
+-- audit2-fixes (audit2-fixes is MANDATORY, several policies/triggers
 -- live ONLY there). Re-running THIS file can therefore never revert a
 -- policy (the old loose typing/call-invites policies used to do exactly
--- that). If you need a policy changed, change it in the audit file that
+-- that). If you need a policy changed, change it in the file that
 -- owns it — never re-add it here.
 --
 -- Contains 7 sections:
@@ -27,10 +27,10 @@
 --      call pickup: tap the call notification -> call screen.
 --   6. Call message type ('call' in message_type enum) — WhatsApp-style
 --      Missed / Completed call entries inside the chat thread.
---   (Former §7, touch_presence re-apply, DELETED — audit-3 A8-N3;
---    owned by audit2-fixes §M53. See the footer note.)
+-- (Former §7, touch_presence re-apply, DELETED;
+-- owned by audit2-fixes. See the footer note.)
 --   8. Calls list realtime (public.calls added to the
---      supabase_realtime publication — Audit-5 MEDIUM-5; appended
+-- supabase_realtime publication; appended
 --      at the END of this file.)
 --
 -- Nothing here deletes data. The old user_roles / moderation tables are
@@ -67,7 +67,7 @@ create table if not exists public.calls (
   peer_name text not null default 'Unknown',
   type text not null check (type in ('voice', 'video')),
   direction text not null check (direction in ('incoming', 'outgoing')),
-  status text not null check (status in ('completed', 'missed', 'declined', 'failed', 'cancelled')), -- §M40: 'cancelled'
+  status text not null check (status in ('completed', 'missed', 'declined', 'failed', 'cancelled')), -- 'cancelled'
   duration_seconds integer not null default 0,
   started_at timestamptz not null default now(),
   ended_at timestamptz
@@ -78,8 +78,8 @@ create index if not exists calls_user_started_idx
 
 alter table public.calls enable row level security;
 
--- Policies (H34): calls_select_own + calls_insert_own live ONLY in
--- vibetalk-audit2-fixes.sql §H34 (moved verbatim — own-row-only).
+-- Policies: calls_select_own + calls_insert_own live ONLY in
+-- vibetalk-audit2-fixes.sql (moved verbatim, own-row-only).
 -- Do NOT define policies in this file.
 
 
@@ -96,9 +96,9 @@ CREATE TABLE IF NOT EXISTS public.typing_status (
 
 ALTER TABLE public.typing_status ENABLE ROW LEVEL SECURITY;
 
--- Policies (H34): typing_read_members lives ONLY in
--- vibetalk-audit2-fixes.sql §H34 (moved verbatim — membership-based
--- read). typing_write_own lives ONLY in vibetalk-audit-fixes.sql §M13
+-- Policies: typing_read_members lives ONLY in
+-- vibetalk-audit2-fixes.sql (moved verbatim, membership-based
+-- read). Typing_write_own lives ONLY in vibetalk-audit-fixes.sql
 -- (STRICT, membership-based — the loose auth.uid()=user_id version that
 -- used to live here is GONE; re-running this file must never resurrect
 -- it). Do NOT define policies in this file.
@@ -134,10 +134,10 @@ create index if not exists call_invites_callee_idx
 
 alter table public.call_invites enable row level security;
 
--- Policies (H34): call_invites_read_participants lives ONLY in
--- vibetalk-audit2-fixes.sql §H34 (moved verbatim — participants-only
--- read). call_invites_insert_caller is DROPPED everywhere (audit-2
--- §H33: direct INSERT let anyone fake a ringing call) — do NOT
+-- Policies: call_invites_read_participants lives ONLY in
+-- vibetalk-audit2-fixes.sql (moved verbatim, participants-only
+-- read). Call_invites_insert_caller is DROPPED everywhere (
+-- Direct INSERT let anyone fake a ringing call), do NOT
 -- re-create it. Do NOT define policies in this file.
 
 
@@ -151,13 +151,13 @@ alter table public.call_invites enable row level security;
 -- This adds the value (safe to re-run).
 alter type public.message_type add value if not exists 'call';
 
--- NOTE (audit-3 A8-N3 hygiene): former §7 (touch_presence re-apply) was
--- DELETED. touch_presence is owned by vibetalk-audit2-fixes.sql §M53
--- (presence-table migration); re-running the old §7 REVERTED M53.
--- Do not re-add it here — §M53 is the single definition.
+-- NOTE (hygiene): former §7 (touch_presence re-apply) was
+-- DELETED. Touch_presence is owned by vibetalk-audit2-fixes.sql
+-- (presence-table migration); re-running the old §7 REVERTED.
+-- Do not re-add it here, is the single definition.
 
 -- =====================================================================
--- 8. REALTIME PUBLICATION: ADD public.calls (Audit-5 B5-MEDIUM/B5-M1)
+-- 8. REALTIME PUBLICATION: ADD public.calls
 -- =====================================================================
 -- The calls table (§2) was never added to supabase_realtime, while the
 -- Calls list (desktop /calls route + mobile Calls tab) subscribes
@@ -167,8 +167,8 @@ alter type public.message_type add value if not exists 'call';
 -- badge green) but no calls event could ever arrive, so a call that
 -- ends on another device/tab never refreshed the Calls list.
 -- call_invites needs NO publication (code uses broadcast signaling
--- + mount-time fetch); presence is deliberately excluded (audit-2
--- §M53). Idempotent — safe to re-run even if already a member.
+-- + mount-time fetch); presence is deliberately excluded (
+-- ). Idempotent, safe to re-run even if already a member.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'calls')
